@@ -64,3 +64,6 @@ yarn-error.log*
 # ===== Build artifact khác =====
 *.war
 *.ear
+
+# Local AI documentation backups and pending setup files
+/ai-docs-pending/

@@ -2,8 +2,9 @@
 
 [Tiêu chí nghiệm thu](work.md#user-story-và-tiêu-chí-nghiệm-thu) · [Thiết kế](design.md) · [40 câu tiếng Việt](evaluation-vi.md)
 
-**Phân biệt bằng chứng.** Hiện có tài liệu và bộ tình huống. Chưa có test chạy ứng dụng
-chatbot. Các lệnh Python bên dưới mô tả nhiệm vụ [Construction](units.md) sau khi viết code.
+**Phân biệt bằng chứng.** U01 đã có bộ test `boundary`, test gateway và bài tích hợp
+Eureka/gateway/Python trên cổng thử riêng, xem [hồ sơ](work.md#construction-u01).
+Các nhóm test cho U02 trở đi vẫn là kế hoạch [Construction](units.md).
 
 ## Cách dựng phép thử
 

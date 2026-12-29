@@ -6,10 +6,16 @@ param(
     [int]$MaxHeapMb = 320,
     [int]$MaxMetaspaceMb = 192,
     [switch]$WithNotification,
+    [switch]$WithChatbot,
     [switch]$SkipBuild
 )
 
 $ErrorActionPreference = "Stop"
+
+if ($WithChatbot) {
+    . (Join-Path $PSScriptRoot 'chatbot-runner.ps1')
+    Assert-ChatbotU01ReadyToStart
+}
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $projectDir = Join-Path $repoRoot "backend-microservice"
@@ -131,7 +137,7 @@ $($envCommands -join "`r`n")
 
 # The explicit local profile provides shared, non-production service credentials.
 # A developer may still override either value in the parent process environment.
-$securityEnv = @{}
+$securityEnv = @{ CHATBOT_ENABLED = 'false' }
 
 $jdbcOptions = "createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true"
 $authJdbc = "jdbc:mysql://$DbHost`:$DbPort/ecommerce_auth`?$jdbcOptions"
@@ -188,6 +194,10 @@ if ($WithNotification) {
 }
 
 Start-Sleep -Seconds 18
+if ($WithChatbot) {
+    Start-ChatbotU01Process
+    $securityEnv.CHATBOT_ENABLED = 'true'
+}
 Start-ServiceProcess "api-gateway" "api-gateway" $securityEnv
 
 Write-Host ""

@@ -1,0 +1,13 @@
+[project]
+name = "marketplace-chatbot-service"
+version = "0.1.0"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "boundary: U01 configuration, trust boundary and discovery",
+    "integration: requires a running local service",
+    "live: requires external providers",
+]

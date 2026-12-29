@@ -2,10 +2,16 @@ param(
     [string]$RootPassword = "12345678",
     [int]$DockerStartupTimeoutSeconds = 180,
     [int]$ServiceStartupTimeoutSeconds = 240,
+    [switch]$WithChatbot,
     [switch]$SkipBuild
 )
 
 $ErrorActionPreference = "Stop"
+
+if ($WithChatbot) {
+    . (Join-Path $PSScriptRoot 'chatbot-runner.ps1')
+    Assert-ChatbotU01ReadyToStart
+}
 
 $composeFile = Join-Path $PSScriptRoot "docker-compose.yml"
 $stopScript = Join-Path $PSScriptRoot "stop-all.ps1"
@@ -144,6 +150,7 @@ $runArguments = @{
 if ($SkipBuild) {
     $runArguments.SkipBuild = $true
 }
+if ($WithChatbot) { $runArguments.WithChatbot = $true }
 & $runScript @runArguments
 
 $healthEndpoints = [ordered]@{
@@ -161,6 +168,12 @@ $healthEndpoints = [ordered]@{
 }
 
 $serviceDeadline = (Get-Date).AddSeconds($ServiceStartupTimeoutSeconds)
+if ($WithChatbot) {
+    $chatbotPort = if ($env:CHATBOT_PORT) { [int]$env:CHATBOT_PORT } else { 8092 }
+    $chatbotHost = if ($env:CHATBOT_HOST) { $env:CHATBOT_HOST } else { '127.0.0.1' }
+    if ($chatbotHost.Contains(':')) { $chatbotHost = "[$chatbotHost]" }
+    $healthEndpoints.chatbot = "http://${chatbotHost}:$chatbotPort/health/ready"
+}
 $pending = [System.Collections.Generic.HashSet[string]]::new([string[]]$healthEndpoints.Keys)
 while ($pending.Count -gt 0 -and (Get-Date) -lt $serviceDeadline) {
     foreach ($name in @($pending)) {
@@ -182,6 +195,7 @@ if ($pending.Count -gt 0) {
     Write-Host "Services that failed health checks: $($pending -join ', ')" -ForegroundColor Red
     foreach ($name in @($pending)) {
         $logFile = Join-Path $logDir "$name-service.out.log"
+        if ($name -eq 'chatbot') { continue }
         if ($name -eq "discovery") { $logFile = Join-Path $logDir "discovery-server.out.log" }
         if ($name -eq "gateway") { $logFile = Join-Path $logDir "api-gateway.out.log" }
         if (Test-Path -LiteralPath $logFile) {
@@ -205,6 +219,7 @@ $expectedRegistrations = @(
     "PAYOUT-SERVICE"
 )
 $registrationDeadline = (Get-Date).AddSeconds(90)
+if ($WithChatbot) { $expectedRegistrations += 'CHATBOT-SERVICE' }
 $missingRegistrations = $expectedRegistrations
 do {
     try {
@@ -231,7 +246,7 @@ Write-Host "Eureka registry is complete. Waiting for service-discovery caches...
 Start-Sleep -Seconds 35
 
 Write-Host ""
-Write-Host "BACKEND READY: all 11 services are healthy." -ForegroundColor Green
+Write-Host "BACKEND READY: all $($healthEndpoints.Count) services are healthy." -ForegroundColor Green
 Write-Host "Gateway: http://localhost:8080"
 Write-Host "Eureka:  http://localhost:8761"
 Write-Host "Logs:    $logDir"

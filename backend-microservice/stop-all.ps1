@@ -1,5 +1,8 @@
 $ErrorActionPreference = "Stop"
 
+. (Join-Path $PSScriptRoot 'chatbot-runner.ps1')
+Stop-ChatbotU01Process
+
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $logDir = Join-Path $PSScriptRoot "logs"
 $servicePorts = @(8080, 8761, 8081, 8082, 8083, 8085, 8086, 8087, 8088, 8089, 8091)

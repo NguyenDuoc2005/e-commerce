@@ -1,8 +1,9 @@
 # Chatbot cho người mua · Hồ sơ AI-DLC
 
-**Bản chỉnh sau Bước 2 · Đã duyệt · `DONE` cho tài liệu · Chưa triển khai ứng dụng**
+**Construction U01 · Đã duyệt · `DONE` · U02 được giao triển khai tiếp theo**
 
-Ngày 29/12/2026 · Mã nguồn `02237c4` · Phạm vi duyệt là tài liệu và skill.
+Ngày 29/12/2026 · Mốc khảo sát ban đầu `02237c4` · Phạm vi duyệt ban đầu là tài liệu
+và skill. Quyền triển khai U01 và mốc nguồn hiện tại được ghi ở cuối hồ sơ.
 
 > **Quyết định ngày 29/12/2026.** Chủ dự án đã duyệt danh sách file ở Bước 1 và
 > các điều kiện bên dưới. Chưa cấp quyền sửa ứng dụng, đổi cấu hình chạy hoặc phát hành.
@@ -255,3 +256,84 @@ thật và hiệu quả bộ lọc thực tế vẫn chưa xác minh. Quyết đ
 
 **Bước tiếp theo.** Khi được giao viết code riêng, bắt đầu U01 trong
 [kế hoạch triển khai](units.md).
+
+## Construction U01
+
+Người dùng đã giao triển khai riêng U01 theo `units.md` trong phiên hiện tại.
+Mốc nguồn trước thay đổi là `5e72a2d`, Git sạch. Phạm vi gồm FastAPI, cấu hình bắt buộc,
+health, client Eureka, route gateway bật tùy chọn, runner Python và kiểm thử ranh giới.
+Không triển khai DB, migration, lịch sử, API ghi, bộ lọc nội dung, LLM hoặc unit U02.
+
+**Hành vi trước và sau.** Trước chưa có service Python hoặc route chatbot. Sau có route
+qua gateway khi `CHATBOT_ENABLED=true`, được runner đặt khi bật `-WithChatbot`.
+Danh sách rỗng chỉ dành cho fixture bật bằng `CHATBOT_U01_FIXTURE_ENABLED=true`,
+có header `X-Chatbot-Fixture: U01`. Mặc định API trả 503, tránh trình bày lịch sử giả.
+Không có key model hoặc DB được kiểm ở U01 vì chưa dùng các phụ thuộc này.
+
+**Lựa chọn triển khai.** Route dùng bean có điều kiện để giữ nguyên danh sách route
+YAML và chat seller. Python mặc định chỉ bind loopback, port 8092. Eureka REST đăng ký
+STARTING rồi UP, heartbeat 30 giây, đăng ký lại sau 404 và hạ readiness khi renew lỗi.
+Runner truyền môi trường được lọc, không sinh file lệnh chứa secret. Dừng bằng file
+tín hiệu riêng, kiểm PID, thời điểm tạo và đường dẫn trước khi dừng hoặc buộc dừng.
+
+**Kết quả theo từng tiêu chí U01 ngày 29/12/2026.**
+
+| Tiêu chí | Kết quả và bằng chứng | Giới hạn |
+|---|---|---|
+| T01 · Thiếu token phải dừng trước bind | PASS. Test launcher với token thiếu/rỗng/khoảng trắng, kiểm không gọi dependency hoặc bind. Chạy subprocess cả hai runner khi thiếu token, không chạy build hay hạ tầng. | Không dùng giá trị mặc định Java cho Python. |
+| T01 · Cấu hình và cổng bận | PASS. Kiểm port ngoài khoảng, host sai, URL sai, fixture sai kiểu, UUID sai và bind khi đã có listener. | Không cần model, key LLM hoặc DB ở U01. |
+| T01 · Bật/tắt riêng | PASS. Test gateway khi tắt không có route chatbot, khi bật đủ 10 route gồm 9 route cũ. Runner chỉ gọi nhánh Python khi `-WithChatbot`, đặt route tắt tường minh khi không có switch. | Chưa chạy toàn bộ stack 11/12 service với hai chế độ runner. |
+| T01 · Health và Eureka | PASS. Test offline lỗi đăng ký, lỗi heartbeat, hết hạn readiness, re-register sau 404. Tích hợp thật xác nhận UP, heartbeat định kỳ và DELETE đúng instance khi dừng. | Health U01 chưa có DB/migration, thuộc unit sau. |
+| T02 · Token và danh tính ở service | PASS. Sai/thiếu token, token nội bộ, header trùng, thiếu/rỗng identity đều 401. Qua gateway thật, token không có userId không tận dụng được header giả. | Cần giữ cổng Python trong mạng vận hành. |
+| T02 · JWT và vai trò qua gateway | PASS. Thiếu, sai, hết hạn, refresh token → 401, sai vai trò → 403. Buyer hợp lệ, kể cả gửi header giả, → 200 với fixture. Java kiểm thay header, giữ Bearer và đúng identity. | Dùng JWT tổng hợp ký cho môi trường thử riêng, chưa dùng tài khoản buyer thật. |
+| Danh sách U01 và phạm vi | PASS. Fixture của hai buyer trả `data.items=[]`, `nextCursor=null`, có header fixture. Mặc định 503, không có endpoint ghi. Query thừa, userId và cursor giả bị từ chối. | Không có hội thoại để kiểm owner đọc/xóa, nội dung thuộc U02. |
+| Route chat seller | PASS. Test gateway gọi `/api/v1/buyer/chat/conversations` tới backend seller giả, trả 200. | Chưa chạy nghiệp vụ chat trên seller-service thật. |
+| Runner và dừng tiến trình | PASS. Tích hợp PowerShell thật kiểm start, readiness, từ chối PID có thời điểm tạo không khớp, dừng thường và giữ Python khác còn chạy. Metadata có UUID instance, PID, start time, đường dẫn và stop file riêng. | Nhánh cưỡng bức sau 15 giây chưa gây lỗi để kiểm thực tế. |
+| Log, dependency và diff | PASS. Không có secret, owner hoặc query riêng trong log service của fixture. `pip check` đạt, không có SDK LLM. Kiểm cú pháp 5 script PowerShell, khoảng trắng cả file mới và diff tracked. | Có hai cảnh báo deprecation từ dependency Python, không gây lỗi test. |
+
+Các lệnh đã chạy từ thư mục phù hợp
+
+```powershell
+# backend-microservice/chatbot-service/
+.\.venv\Scripts\python.exe -m pytest -q -m boundary --tb=short
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -B -u tests/integration_u01.py
+# backend-microservice/, JAVA_HOME trỏ JDK 17
+.\gradlew.bat :api-gateway:test :api-gateway:bootJar :discovery-server:bootJar --no-daemon --max-workers=1
+.\gradlew.bat :api-gateway:test --no-daemon --offline --max-workers=1
+```
+
+Kết quả cuối gồm **38/38 test Python, 4/4 test Java**, `pip check` đạt, build hai JAR
+thành công và bài tích hợp U01 trên Eureka/gateway/Python thật đạt, gồm runner.
+Gradle cần tải dependency thiếu cache, lần kiểm Java cuối dùng đúng cache trong môi
+trường được cấp quyền. Lỗi bộ chặn mạng với self-pipe của asyncio Windows và lỗi đọc
+`LASTEXITCODE` khi chạy ẩn đã được sửa và kiểm lại. Test runner cần quyền đọc CIM,
+đã chạy lại thành công sau khi cấp quyền. Các tiến trình thử đều đã được dừng.
+
+Kiểm tài liệu trước bàn giao đạt, gồm 21/21 test của trình kiểm tra, liên kết nội bộ
+và `git diff --check`. File cache `.gradle` do Gradle ghi đã được khôi phục riêng về
+bản ban đầu, không đưa vào thay đổi. Tại thời điểm bàn giao chưa commit hoặc phát hành.
+
+**File thay đổi.** Tạo `backend-microservice/chatbot-service/` với mã U01, dependency
+khóa, mẫu môi trường, README, pytest và bài thử tích hợp. Thêm `chatbot-runner.ps1`,
+`ChatbotRouteConfig.java` cùng hai lớp test gateway. Cập nhật `run-all.ps1`,
+`start-backend.ps1`, `stop-all.ps1` và bốn tài liệu `work`, `units`, `testing`, `runbook`.
+
+**Review P0/P1.** Đã đối chiếu ranh giới token, identity, whitelist môi trường, log,
+route cũ, readiness, stop ownership và việc không có thay đổi tiền, đơn hoặc dữ liệu.
+Không có phát hiện chặn trong phạm vi kiểm chứng U01. Chưa áp dụng tiêu chí U02.
+
+**Tự thử và hoàn tác.** Xem [README U01](../../../../backend-microservice/chatbot-service/README.md)
+cho cách chạy bài tích hợp tự động, bật `-WithChatbot`, gọi API qua gateway bằng access
+token buyer và dừng riêng Python. Để tắt, dừng instance bằng helper, gỡ switch,
+khởi động lại gateway với `CHATBOT_ENABLED=false` và xóa biến fixture khỏi môi trường.
+Không có DB/schema cần quay lui. Nếu muốn hoàn tác code, review diff và chỉ khôi phục
+những file U01 nêu trên, giữ bộ thiết kế đã duyệt.
+
+**Ghi nhận duyệt.** Chủ dự án xác nhận đã tự thử U01 và đạt trong phiên này, duyệt
+kết quả và yêu cầu commit riêng phần U01. Trạng thái U01 là `DONE`, đã duyệt. Giữ
+nguyên các giới hạn kiểm chứng đã báo ở trên. Commit chỉ gồm mã, test và tài liệu U01,
+không gồm secret, môi trường Python hoặc thay đổi ngoài phạm vi. Chưa có quyền phát hành.
+
+**Bước tiếp theo.** Sau commit U01, triển khai riêng U02 theo yêu cầu tiếp theo của chủ
+dự án, dùng DB riêng `ecommerce_chatbot` và quy tắc lọc dữ liệu đã duyệt. Chưa làm U03.

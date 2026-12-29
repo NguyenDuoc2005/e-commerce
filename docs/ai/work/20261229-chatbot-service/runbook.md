@@ -2,9 +2,14 @@
 
 [Hồ sơ](work.md) · [Thiết kế](design.md) · [ADR](adr.md) · [Kiểm thử](testing.md)
 
-**Trạng thái hiện tại.** Đây là runbook dự kiến. Cờ `-WithChatbot`, tiến trình Python,
-migration, route và đích metrics chưa được tạo. Không dùng các lệnh dự kiến trên stack hiện tại.
-Chỉ thực hiện khi nhiệm vụ triển khai được duyệt và có đúng môi trường.
+**Trạng thái hiện tại.** U01 đã có FastAPI, health, Eureka, route bật tùy chọn và runner
+`-WithChatbot`. Xem [cách thử U01](../../../../backend-microservice/chatbot-service/README.md).
+Phần DB, migration, model, lịch sử, metrics và SSE bên dưới là kế hoạch cho unit sau.
+U01 không đọc các biến DB/LLM, không chạy migration. Danh sách trả rỗng chỉ khi bật
+`CHATBOT_U01_FIXTURE_ENABLED=true`, mặc định API này trả 503.
+Route U01 được quản lý bởi [ChatbotRouteConfig](../../../../backend-microservice/api-gateway/src/main/java/com/ecommerce/gateway/config/ChatbotRouteConfig.java)
+với `CHATBOT_ENABLED=true`, độc lập với danh sách route YAML. Các bước trong bảng dưới
+liên quan DB, migration và metrics chỉ áp dụng khi triển khai unit tương ứng.
 
 ## Cấu hình
 

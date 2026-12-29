@@ -2,8 +2,9 @@
 
 [Hồ sơ](work.md) · [Thiết kế](design.md) · [Kiểm thử](testing.md) · [Vận hành](runbook.md)
 
-Kế hoạch cho nhiệm vụ code sau khi được giao. Các file, marker pytest và cờ mới bên dưới
-**chưa tồn tại**. Mỗi unit phải chạy được với dữ liệu giả hoặc hạ tầng test riêng.
+U01 đã được chủ dự án tự thử và duyệt, trạng thái `DONE` trong [hồ sơ](work.md#construction-u01).
+Các unit từ U02 trở đi vẫn là kế hoạch.
+Marker `boundary` và cờ `-WithChatbot` đã có. Mỗi unit phải chạy được với dữ liệu giả hoặc hạ tầng test riêng.
 Không cần tài khoản LLM trả phí để nghiệm thu CI. Ưu tiên hoàn thành U01 trước.
 
 Lệnh ngắn trong bảng chỉ dùng cho nhóm test offline. Khi có test tích hợp hoặc live

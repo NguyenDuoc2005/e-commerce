@@ -13,6 +13,8 @@ Ghi **chưa xác minh** khi thiếu bằng chứng. Không dùng báo cáo cũ �
 4. Khi có đổi hợp đồng, đọc [API và Feign](docs/ai/skills/backend-contract/SKILL.md).
    Khi sửa tìm kiếm hoặc outbox sản phẩm, đọc [catalog và search](docs/ai/skills/catalog-search/SKILL.md).
    Khi sửa tiền, saga hoặc sự kiện chi trả, đọc [checkout và payout](docs/ai/skills/checkout-payout/SKILL.md).
+   Với chatbot buyer, đọc [service và tool](docs/ai/skills/chatbot-service/SKILL.md)
+   hoặc [kiểm thử và đánh giá](docs/ai/skills/chatbot-evaluation/SKILL.md) theo nhiệm vụ.
 
 ## Dự án và lệnh PowerShell
 

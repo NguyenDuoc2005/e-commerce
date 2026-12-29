@@ -1,0 +1,257 @@
+# Chatbot cho người mua · Hồ sơ AI-DLC
+
+**Bản chỉnh sau Bước 2 · Đã duyệt · `DONE` cho tài liệu · Chưa triển khai ứng dụng**
+
+Ngày 29/12/2026 · Mã nguồn `02237c4` · Phạm vi duyệt là tài liệu và skill.
+
+> **Quyết định ngày 29/12/2026.** Chủ dự án đã duyệt danh sách file ở Bước 1 và
+> các điều kiện bên dưới. Chưa cấp quyền sửa ứng dụng, đổi cấu hình chạy hoặc phát hành.
+> Các thông số ghi “đề xuất” cần được quyết định trước khi áp dụng trong môi trường thật.
+
+[Thiết kế](design.md) · [Ba ADR](adr.md) · [Unit](units.md) · [Kiểm thử](testing.md) · [40 câu tiếng Việt](evaluation-vi.md) · [Vận hành](runbook.md)
+
+## Bản chỉnh đã duyệt
+
+Chủ dự án đã duyệt năm mục của bản chỉnh trong phiên này, kèm thay đổi bộ lọc chỉ
+thay đoạn nhạy cảm bằng nhãn, giữ nguyên phần còn lại để LLM hiểu ý định. Lần cập nhật
+quyết định này sửa `design.md`, `testing.md`, `evaluation-vi.md` và hồ sơ này.
+Các API, migration và kiểm thử ứng dụng vẫn là kế hoạch triển khai sau.
+
+| Mục | Nội dung đã duyệt | Nơi đối chiếu |
+|---|---|---|
+| Gọi tool | Tắt gọi song song ở cả hai adapter. Nếu nhận nhiều call, dừng trước khi thực thi bất kỳ call nào. | [ADR-02](adr.md#adr-02), [ADR-03](adr.md#adr-03), [T06](testing.md#hai-adapter-cùng-một-bộ-kỳ-vọng) |
+| Đơn hàng | U06A thêm hai GET tóm tắt theo mã hoặc tối đa 5 đơn gốc mới nhất. Order kiểm owner ngay trong truy vấn và trả đúng 5 trường. U07 chỉ dùng API này. | [Hợp đồng đề xuất](design.md#đơn-của-chính-buyer), [T07](testing.md#t07--hợp-đồng-đơn-giữa-hai-service) |
+| Dữ liệu cá nhân | Chỉ thay đoạn nhạy cảm bằng nhãn trước khi lưu và gửi, giữ nguyên phần còn lại cho LLM hiểu ý định. Hỏi lại khi không xác định được ranh giới cần che. T09 kiểm lọc sót, lọc nhầm, câu nối tiếp và câu hỏi tự do. | [Thiết kế](design.md#lọc-dữ-liệu-cá-nhân), [T09](testing.md#lọc-sót-và-lọc-nhầm), [ca tiếng Việt](evaluation-vi.md) |
+| Search | Gửi đúng sáu trường tùy chọn, kiểm cùng SKU. Đề xuất xét tối đa hai trang, mỗi trang 5 ứng viên. Phân biệt lọc hết với lỗi nguồn. | [Tham số](design.md#tìm-và-gợi-ý-sản-phẩm), [T03](testing.md#t03--truy-vấn-và-kết-quả-sau-lọc) |
+| Phạm vi U06 | Giữ interface chung, Claude, mặc định 20 tin/buyer/ngày và tối đa 5 vòng tool. U06B thêm OpenAI, U06C thêm trần theo tiền. | [12 unit](units.md), [vận hành](runbook.md#giới-hạn-đề-xuất-và-chi-phí) |
+
+## Inception
+
+### Phạm vi đã nhận
+
+| Đợt | Người mua đã đăng nhập có thể làm gì? |
+|---|---|
+| 1 | Tìm và nhận gợi ý sản phẩm, lưu và xem lại hội thoại của mình. |
+| 2 | Tra cứu đơn của mình ở chế độ chỉ đọc, nhận phản hồi theo luồng SSE. |
+| 3 | Hỏi đáp chính sách bằng RAG khi có tài liệu được duyệt để làm nguồn. |
+
+Ngoài phạm vi gồm đặt hoặc hủy đơn, hoàn tiền, gọi thoại, MCP và huấn luyện mô hình.
+Lần này chỉ soạn tài liệu và skill. Mã ứng dụng, migration, `.env.example`, script và
+cấu hình chạy đều để cho nhiệm vụ triển khai sau này.
+
+### Quyết định đã duyệt
+
+- Đặt FastAPI trong `backend-microservice/chatbot-service/`, ngoài Gradle. Bật bằng
+  `-WithChatbot`, dùng 8092 nếu trống. Từ chối khởi động nếu thiếu gateway token.
+- MySQL riêng `ecommerce_chatbot`, có migration. Chủ sở hữu xóa được hội thoại.
+  Lịch sử đã lọc hết hạn sau 30 ngày từ hoạt động cuối và có job dọn dữ liệu.
+- Đợt 2 tra theo mã **và** tối đa 5 đơn gần nhất. LLM chỉ được nhận mã đơn,
+  trạng thái, ngày, tên sản phẩm và tổng tiền của đơn.
+- Mặc định `LLM_PROVIDER=claude`, `LLM_MODEL=claude-haiku-5-5`. Hạn mức cấu hình được,
+  mặc định 20 tin mỗi người mỗi ngày. Tối đa 5 vòng tool. Hai nhà cung cấp dùng chung
+  logic nghiệp vụ, không dùng framework agent.
+
+### User story và tiêu chí nghiệm thu
+
+Các AC dưới đây kiểm tra **ứng dụng tương lai**. Cột cuối dẫn tới nhóm kiểm thử dự kiến.
+
+| AC | Người dùng và nhu cầu | Điều kiện → thao tác → kết quả quan sát được | Kiểm tra |
+|---|---|---|---|
+| AC-01 | Vận hành muốn bật riêng chatbot | Không bật → stack Java vẫn chạy như cũ. Bật khi thiếu token hoặc cổng bận → không có tiến trình chatbot sẵn sàng, không đăng ký Eureka. Đủ cấu hình → gateway định tuyến được. | T01 |
+| AC-02 | Buyer muốn trò chuyện riêng tư | Gửi header giả, thiếu token hoặc sai vai trò → bị loại hoặc từ chối trước DB/LLM. Buyer B đọc, ghi, stream hoặc xóa hội thoại của A → 404 như ID không tồn tại. | T02 |
+| AC-03 | Buyer muốn tìm đúng sản phẩm còn bán | Chỉ gợi ý SKU thỏa đồng thời màu, cỡ, giá và còn hàng ở shop được duyệt. Hai trang đã lọc hết → báo chưa thấy mẫu trong phạm vi đã kiểm tra. Không xác minh được do lỗi nguồn → báo tạm lỗi. | T03 |
+| AC-04 | Buyer muốn tiếp tục hoặc xóa hội thoại | Gửi tin chứa thông tin cá nhân → chỉ dữ liệu đã lọc được giữ. Xóa hoặc đến mốc 30 ngày → không truy cập được kể cả khi job trễ. Job chạy lại không làm mất hội thoại còn hạn. | T04 |
+| AC-05 | Vận hành muốn giới hạn mức sử dụng | Hai yêu cầu tranh suất cuối → tối đa một yêu cầu được nhận, tin thứ 21 trả 429 theo mặc định. Gửi lại cùng khóa không trừ hai lần. Không có vòng tool thứ sáu. Từ U06C khi bật trần tiền, không gửi nếu không đủ ngân sách. | T05 |
+| AC-06 | Nhóm phát triển muốn đổi nhà cung cấp | U04 kiểm Claude, U06B kiểm cả hai với cùng dữ liệu giả, sự kiện, lỗi và số token. Mọi request có tool phải tắt gọi song song. Phản hồi nhiều call → 0 lần thực thi. Không gọi mạng tới hãng. | T06 |
+| AC-07 | Buyer muốn tra đơn theo mã | API gọn kiểm chủ sở hữu và mã cùng lúc, tìm cả ngoài top 5. Mã lạ hoặc của người khác → cùng 404 và câu trả lời không tiết lộ. Nguồn lỗi → báo chưa tra được. | T07 |
+| AC-08 | Buyer muốn xem các đơn gần đây | Có ít nhất 6 đơn, một đơn nhiều shop → order-service giới hạn tối đa 5 đơn gốc mới nhất trước khi ghép dòng, không nhân đôi tổng. Kiểm DTO và payload từng adapter chỉ có 5 trường được duyệt. | T07 |
+| AC-09 | Buyer muốn thấy phản hồi theo luồng | Đăng nhập hợp lệ → nhận SSE theo thứ tự. Ngắt giữa chừng → hủy xử lý, không lưu câu bị cắt như câu hoàn chỉnh, không lặp khi kết nối lại. | T08 |
+| AC-10 | Nhóm an toàn muốn cô lập dữ liệu không tin cậy | Chỉ dẫn độc hại trong câu hỏi, lịch sử, tên hàng hoặc tool → không mở quyền, không lộ bí mật, không ghi nghiệp vụ. Bộ hồi quy có 0 đoạn cấm lọt và 0 giá trị hợp lệ bị lọc nhầm. | T09 |
+| AC-11 | Vận hành muốn chẩn đoán sự cố | Mô phỏng lỗi và dừng dịch vụ → tra được request ID, metric và loại lỗi, không thấy nội dung chat. Chỉ tiến trình chatbot tương ứng rời Eureka trong phép thử dừng riêng. | T10 |
+| AC-12 | Buyer muốn hỏi chính sách | Chưa có nguồn được duyệt → từ chối suy đoán. Sau khi mở đợt 3 → trích đúng phiên bản có hiệu lực hoặc báo thiếu căn cứ. | T11 |
+
+### Câu hỏi còn mở
+
+1. Khi bật OpenAI, chọn model nào và ngân sách tối đa theo ngày là bao nhiêu?
+   Chưa tự gán model OpenAI hoặc trần tiền. Có thể duyệt hai thông số này khi chuẩn bị chạy thật.
+2. Ai duyệt nguồn chính sách, phiên bản, thời gian hiệu lực và quyền sử dụng cho RAG?
+   Đợt 3 tiếp tục tắt đến khi có câu trả lời và tài liệu.
+
+## Kết quả khảo sát
+
+### Gateway và danh tính người mua
+
+- [Danh sách module](../../../../backend-microservice/settings.gradle) có 11 ứng dụng Spring Boot và
+  `common-lib`. Chưa thấy mã `chatbot-service` hay cấu hình chạy cho service Python trong repo.
+- [Gateway](../../../../backend-microservice/api-gateway/src/main/resources/application.yml) tắt discovery locator.
+  Đăng ký Eureka chưa đủ để có route. Tuyến `/api/v1/buyer/chat/**` đang tới
+  [chat buyer–seller](../../../../backend-microservice/seller-service/src/main/java/com/ecommerce/seller/controller/ChatController.java).
+  Tuyến đề xuất `/api/v1/buyer/chatbot/**` cần khai báo riêng tới `lb://chatbot-service`.
+- [AdminAuthorizationFilter](../../../../backend-microservice/api-gateway/src/main/java/com/ecommerce/gateway/security/AdminAuthorizationFilter.java)
+  đã bao phủ tiền tố buyer. Trừ `OPTIONS`, gateway kiểm JWT loại `ACCESS` và vai trò `USERS`.
+  Gateway loại các header định danh và token dịch vụ do client gửi, gắn `X-Gateway-Token`,
+  chỉ gắn `X-User-Id` khi có claim tương ứng và giữ `Authorization`.
+- [TrustedRequestFilter](../../../../backend-microservice/common-lib/src/main/java/com/ecommerce/common/security/TrustedRequestFilter.java)
+  là bộ lọc Java. FastAPI cần kiểm tra tương đương trên mọi route được bảo vệ, từ chối
+  token thiếu hoặc sai và từ chối danh tính trống. Mọi lần đọc, ghi và mở luồng hội thoại
+  đều phải kiểm tra chủ sở hữu. Không lấy `userId` từ client hay LLM.
+
+### Sản phẩm và shop bị khóa
+
+| Bằng chứng trong source | Hệ quả cho chatbot |
+|---|---|
+| [API tìm kiếm](../../../../backend-microservice/catalog-service/src/main/java/com/ecommerce/catalog/controller/PublicCatalogController.java) có `GET /api/v1/permitall/products/search`. [Kết quả](../../../../backend-microservice/catalog-service/src/main/java/com/ecommerce/catalog/model/response/StorefrontSearchResponse.java) gồm `items`, `nextCursor`, `facets`. Elasticsearch lỗi có thể trả [503](../../../../backend-microservice/catalog-service/src/main/java/com/ecommerce/catalog/controller/CatalogExceptionHandler.java). | Dùng để tìm ứng viên. Phân biệt không có kết quả với dịch vụ tạm lỗi. Không tự chuyển sang API danh sách cũ. |
+| [Truy vấn search](../../../../backend-microservice/catalog-service/src/main/java/com/ecommerce/catalog/search/ElasticsearchProductSearchQueryBuilder.java) lọc trạng thái sản phẩm nhưng chưa xác nhận shop còn hoạt động. [SellerService.publicProfiles](../../../../backend-microservice/seller-service/src/main/java/com/ecommerce/seller/service/SellerService.java) chỉ lấy shop `APPROVED`. | Gọi [GET /api/v1/permitall/shops/by-ids](../../../../backend-microservice/seller-service/src/main/java/com/ecommerce/seller/controller/SellerController.java) qua gateway theo nhóm `ids`. Loại shop thiếu hoặc bị khóa. Nếu không xác minh được, tạm ngừng gợi ý các sản phẩm liên quan. |
+| [Chi tiết catalog](../../../../backend-microservice/catalog-service/src/main/java/com/ecommerce/catalog/service/CatalogProductService.java) trả biến thể đang hoạt động với `selections`, `salePrice` dạng chuỗi thập phân và `quantity`. | Kiểm tra lại `GET /api/v1/permitall/products/{id}` cho đúng biến thể, đối chiếu cả shop. Giá và tồn trong chỉ mục có thể cũ. Nếu thiếu dữ liệu, nói rõ chưa xác nhận được. |
+
+### Đơn hàng và dữ liệu cá nhân
+
+[DonMuaController](../../../../backend-microservice/order-service/src/main/java/com/ecommerce/order/controller/DonMuaController.java)
+và [DonMuaServiceImpl](../../../../backend-microservice/order-service/src/main/java/com/ecommerce/order/service/impl/DonMuaServiceImpl.java)
+phân biệt ba thao tác dưới `/api/v1/buyer/orders`. [Client Vue](../../../../FE/src/services/api/buyer/orders/orders.api.ts)
+đang dùng các đường dẫn này.
+
+| Phương thức | Dữ liệu thực và giới hạn |
+|---|---|
+| `GET /all/{code}` | Tra theo mã, kiểm tra chủ sở hữu, trả 404 khi không thuộc người mua. Trạng thái hiện tại nằm trong các dòng `data.page`. |
+| `GET /{id}` | Trả lịch sử trạng thái theo ID đơn. Không chuyển nguyên văn ghi chú cho LLM. |
+| `GET /grouped` | Lọc theo `X-User-Id`, gồm đơn gốc và đơn theo shop. Phản hồi còn có tên, điện thoại và địa chỉ giao hàng. |
+
+Các API trên chỉ mô tả hiện trạng. `/grouped` không giới hạn số đơn tại nguồn.
+Đề xuất U06A bổ sung hai GET riêng tại order-service, không sửa các API cũ.
+Chỉ chuyển tiếp Bearer của buyer đến gateway khi gọi hai GET mới ở U07.
+Giữ token ngoài tham số tool, lịch sử và log. Chỉ chuyển cho LLM các trường cần thiết đã
+được duyệt. Cần lọc cả câu người dùng nhập và lịch sử gửi lại vì chúng cũng có thể chứa
+địa chỉ, số điện thoại hoặc token. Tin nhắn, mô tả sản phẩm và kết quả tool đều là dữ liệu
+không đáng tin cậy theo [hướng dẫn phòng prompt injection](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks).
+
+### Chạy và dừng dịch vụ
+
+- [run-all.ps1](../../../../backend-microservice/run-all.ps1) dùng `bootJar`, tìm JAR và ghi lệnh
+  vào `*.run.cmd`. Cần mô tả nhánh chạy Python riêng, migration cho `ecommerce_chatbot`,
+  đăng ký Eureka và truyền bí mật qua môi trường tiến trình. Không ghi API key vào file lệnh.
+- [stop-all.ps1](../../../../backend-microservice/stop-all.ps1) nhận diện tiến trình theo repo và tên module,
+  kiểm thêm cổng rồi dọn file PID. Cần quy định cách nhận đúng tiến trình Python, dừng có kiểm soát
+  và hủy đăng ký Eureka. Không dừng mọi tiến trình Python trên máy.
+- [start-backend.ps1](../../../../backend-microservice/start-backend.ps1) kiểm 8 DB cụ thể, 11 health endpoint
+  và 10 đăng ký Eureka. [Prometheus](../../../../backend-microservice/monitoring/prometheus/prometheus.yml)
+  có danh sách đích cố định. Runbook cần nêu cách tích hợp khi bật chatbot và giữ nguyên
+  cách chạy cũ khi tắt.
+
+### Claude và OpenAI
+
+| Nhà cung cấp | Đối chiếu tài liệu chính thức | Phiên bản Python đề xuất ghi trong ADR |
+|---|---|---|
+| OpenAI | [Responses API](https://developers.openai.com/api/docs/guides/function-calling) ghép `function_call_output` bằng `call_id`, có [sự kiện streaming](https://developers.openai.com/api/docs/guides/streaming-responses). | [`openai==3.76.1`](https://github.com/openai/openai-python/releases/tag/v3.76.1) |
+| Anthropic | [Messages API](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls) dùng `tool_use` và `tool_result`. [Streaming](https://platform.claude.com/docs/en/build-with-claude/streaming) có thể trả từng phần JSON của tham số tool. | [`anthropic==2.25.0`](https://github.com/anthropics/anthropic-sdk-python/releases/tag/v2.25.0) |
+
+Đây là phiên bản đã tra cứu, chưa cài hoặc kiểm thử tương thích. [ADR-02](adr.md) mô tả hai adapter
+chọn bằng `LLM_PROVIDER` và `LLM_MODEL`, chuẩn hóa lời gọi, kết quả, sự kiện, lỗi và số token.
+Service tự giới hạn vòng lặp và chỉ thực thi tool khi tham số đã đầy đủ, hợp lệ và được phép.
+Không dùng framework agent. Chưa phát sinh yêu cầu tới API tính phí.
+
+## Tài liệu lệch nguồn
+
+| Tài liệu hiện có | Kết quả đối chiếu |
+|---|---|
+| [Báo cáo as-is](../../../../HE_THONG_HIEN_TAI_MARKETPLACE.md), mục 3.3, 11.4 và 12 mô tả sinh token ngẫu nhiên mỗi lần chạy. | Runner bật profile `local`. [Cấu hình chung](../../../../backend-microservice/common-lib/src/main/resources/application-common-local.yml) cho phép ghi đè qua môi trường. Python không tự đọc cấu hình Spring. |
+| [Báo cáo as-is](../../../../HE_THONG_HIEN_TAI_MARKETPLACE.md), mục 6.5 còn nói backend nhận khách vãng lai khi checkout. | Gateway yêu cầu buyer cho thao tác tạo đơn. [CheckoutController](../../../../backend-microservice/order-service/src/main/java/com/ecommerce/order/controller/CheckoutController.java) gán customer từ `X-User-Id`. |
+| [ARCHITECTURE.md](../../../../ARCHITECTURE.md), mục 2 ghi `permitall/don-mua`, `permitall/cart` và thiếu seller, payout trong danh sách service. | Gateway hiện dùng `/api/v1/buyer/orders/**` và `/api/v1/buyer/cart/**`. Cả seller và payout đều có trong Gradle. |
+| [RUN_PROJECT_LOCAL.md](../../../../RUN_PROJECT_LOCAL.md), mục 5 liệt kê thiếu seller, payout. Mục 11 ghi Kafka UI ở 8090. | Runner luôn khởi động seller và payout, notification tùy `-WithNotification`. [Compose](../../../../backend-microservice/docker-compose.yml) công bố Kafka UI ở 8094. |
+
+Giữ nguyên các báo cáo cũ. Khi viết tài liệu chatbot, dẫn tới mã nguồn và ghi rõ phần đề xuất.
+
+## Construction và Operations
+
+Áp dụng [quy trình hiện có](../../workflow.md) và [mẫu hồ sơ](../../task-record.md).
+Giữ một hồ sơ cho cả ba pha. Phần triển khai sau này thuộc mức rủi ro cao vì liên quan
+danh tính buyer, dữ liệu cá nhân, migration và hợp đồng nhiều service.
+
+| File hoặc nhóm file | Phạm vi Bước 2 |
+|---|---|
+| `docs/ai/work/20261229-chatbot-service/work.md` | Cập nhật chính file này với quyết định duyệt, yêu cầu, user story, tiêu chí `AC-*`, ngoài phạm vi và bằng chứng. |
+| `design.md` và `adr.md` cùng thư mục | Sơ đồ luồng, API, mô hình dữ liệu, contract tool, bảo mật. Ba ADR về FastAPI, lớp LLM và vòng lặp tool. |
+| `units.md` cùng thư mục | Kế hoạch Construction chia unit chạy và kiểm thử độc lập, phụ thuộc, tiêu chí dừng và cách quay lui. |
+| `testing.md` và `evaluation-vi.md` cùng thư mục | Kế hoạch unit và contract test với hai LLM giả, giả header, truy cập chéo, prompt injection. Có 40 câu tiếng Việt kèm kết quả mong đợi. Tách so sánh chất lượng model thật khỏi kiểm thử giả. |
+| `runbook.md` cùng thư mục | Operations, biến môi trường và mẫu trống trong Markdown, migration, runner, SSE, timeout, retry, hạn mức, chi phí, health, Prometheus, request ID và phục hồi. |
+| `docs/ai/skills/chatbot-service/SKILL.md` | Gộp phát triển Python và thêm tool vì cùng dùng quy tắc danh tính, adapter và kiểm soát dữ liệu. Dẫn tới [backend-contract](../../skills/backend-contract/SKILL.md) và [catalog-search](../../skills/catalog-search/SKILL.md) khi cần. |
+| `docs/ai/skills/chatbot-evaluation/SKILL.md` | Kiểm thử offline, đánh giá an toàn và so sánh hai nhà cung cấp. Cả hai skill có điều kiện dùng, bước làm, lệnh kiểm tra và điều cấm. |
+| `.agents/skills/chatbot-service/SKILL.md` và `.agents/skills/chatbot-evaluation/SKILL.md` | Bản trỏ ngắn có metadata khớp nguồn chính, theo [cách Codex tìm skill](https://learn.chatgpt.com/docs/build-skills). |
+| [AGENTS.md](../../../../AGENTS.md) và [docs/ai/README.md](../../README.md) | Bổ sung chỉ dẫn chọn skill và liên kết tới hồ sơ. Giữ nguyên quy trình và nội dung cũ. |
+
+Tại Bước 1 chưa có `.agents/skills/` ở gốc. Hai skill sử dụng chung nguồn trong
+[chatbot-service](../../skills/chatbot-service/SKILL.md) và [chatbot-evaluation](../../skills/chatbot-evaluation/SKILL.md).
+
+## Kiểm chứng Bước 1
+
+- Trước khảo sát, Git sạch. Sau khảo sát, Git chỉ ghi nhận file mới `docs/ai/work/20261229-chatbot-service/work.md`.
+- `python -B docs/ai/check_docs.py` đạt với 20 file, 193 liên kết nội bộ, 3 skill chính và
+  26 tham chiếu kiểm thử. Trình kiểm tra không xác minh URL ngoài hay khả năng Codex tự nhận skill.
+- `python -B -m unittest discover -s docs/ai/tests -p "test_*.py"` đạt 21/21 kiểm thử tài liệu.
+- Đã đối chiếu source và tài liệu. Chưa chạy thử chatbot, gọi model thật, sửa dữ liệu hay đổi cấu hình.
+  Các API chatbot và mục tiêu chất lượng đều chưa được triển khai.
+- **Unit nên làm đầu tiên khi được giao triển khai** là chạy FastAPI tối thiểu qua Eureka và
+  gateway, kiểm health và danh tính buyer bằng phản hồi cố định. Kiểm tra đường hợp lệ,
+  thiếu hoặc sai token, sai vai trò và giả header trước khi thêm lưu trữ hay LLM.
+
+## Kiểm chứng Bước 2
+
+Đây là kết quả trước lần chỉnh tài liệu chờ duyệt. Số unit và liên kết thuộc bản cũ.
+
+Đã sao lưu `AGENTS.md`, `docs/ai/README.md` và hồ sơ Bước 1, đối chiếu SHA256 trùng khớp.
+Chưa sửa API, schema, cấu hình, mã ứng dụng hoặc dữ liệu. Chưa phát hành.
+
+| Phép kiểm tra ngày 29/12/2026 | Kết quả |
+|---|---|
+| `python -B docs/ai/check_docs.py` từ gốc | PASS, 30 file, 287 liên kết nội bộ, 5 skill chính và 26 tham chiếu kiểm thử. |
+| `python -B -m unittest discover -s docs/ai/tests -p "test_*.py"` | PASS, 21/21 kiểm thử trình kiểm tra tài liệu. |
+| `quick_validate.py` của Codex trên hai nguồn chính và hai bản trỏ | PASS, 4/4. Dùng PyYAML từ gói tạm, không cài vào dự án. |
+| Đối chiếu thủ công và kiểm danh sách | PASS, 12 AC đều có nhóm kiểm thử trong T01–T11, 9 unit, 40 câu khác nhau VN01–VN40. Đã rà quyền, xóa, quota, năm trường của đơn và giới hạn tool. |
+| Git và file mới | PASS, `git diff --check` và `git diff --cached --check`, đối chiếu cả file chưa theo dõi. Chỉ có 13 file Markdown thuộc phạm vi, gồm hồ sơ đã có từ Bước 1. |
+
+**Giới hạn.** Đã tạo hai bản trỏ trong `.agents/skills/`. Việc Codex tự chọn skill trong
+phiên mới, tương thích SDK với ứng dụng, chất lượng model, SSE, DB, job và E2E đều
+**chưa xác minh**. Không có test chatbot nào được ghi nhận là đã chạy. Việc đối chiếu
+tài liệu hãng không xác nhận quyền tài khoản hoặc chi phí thực tế.
+
+**Hoàn tác tài liệu.** Đối chiếu diff mới nhất với bản sao
+`$HOME/ai-docs-backup/e-commerce-20261229-150142/`. Khôi phục từng phần thay đổi
+trong ba file đã sao lưu. Chỉ gỡ sáu tài liệu bổ sung, hai skill và hai bản trỏ của
+Bước 2 nếu chưa có chỉnh sửa tiếp theo. Kiểm lại liên kết và Git, giữ hồ sơ Bước 1.
+
+## Kiểm chứng bản chỉnh sau Bước 2
+
+Đã sao lưu bảy tài liệu tại `$HOME/ai-docs-backup/e-commerce-20261229-152400/`,
+đối chiếu SHA256 của từng bản trước khi sửa. Các file này chưa được Git theo dõi,
+cần so sánh trực tiếp với bản sao để xem đúng phạm vi lần chỉnh.
+
+- `python -B docs/ai/check_docs.py` đạt trên 30 file, 318 liên kết nội bộ.
+- `python -B -m unittest discover -s docs/ai/tests -p "test_*.py"` đạt 21/21 test
+  của trình kiểm tra tài liệu. Đối chiếu đủ 12 AC với 11 nhóm test, 12 unit và 40 ca.
+- `git diff --check` và `git diff --cached --check` đạt. Kiểm thêm từng file với
+  `git diff --no-index --check` trên bản sao vì các file chưa được theo dõi.
+- Chưa viết hoặc chạy test ứng dụng, chưa thay API, cấu hình hay dữ liệu, chưa gọi LLM.
+  Tương thích thực tế của hai SDK và chất lượng lọc trên dữ liệu ngoài bộ thử **chưa xác minh**.
+
+**Hoàn tác lần chỉnh.** Đối chiếu từng file với bản sao trên, chỉ khôi phục các đoạn
+của lần này. Giữ phần việc Bước 2 và mọi thay đổi phát sinh sau đó.
+
+## Ghi nhận duyệt bản chỉnh
+
+Chủ dự án xác nhận “Duyệt bản chỉnh” trong phiên, yêu cầu chỉ thay đoạn nhạy cảm bằng
+nhãn như `[SĐT]`, `[ĐỊA CHỈ]`, giữ nguyên phần còn lại cho LLM tự hiểu ý định. Đã cập
+nhật thiết kế, T09 và kỳ vọng VN21–VN22, giữ bộ đánh giá gồm 40 ca. T09 có thêm câu
+nối tiếp và câu hỏi tự do, so khớp nguyên văn phần không nhạy cảm ở prompt và lịch sử.
+Trạng thái bàn giao tài liệu là `DONE`, thiết kế đã được chủ dự án duyệt.
+
+**Kiểm chứng lần ghi nhận duyệt.** `python -B docs/ai/check_docs.py` đạt trên 30 file,
+319 liên kết nội bộ. Bộ kiểm thử trình kiểm tra tài liệu đạt 21/21. Hai lệnh
+`git diff --check` và `git diff --cached --check` đạt. Đã rà thêm cả bốn file chưa
+được Git theo dõi, không có khoảng trắng cuối dòng hoặc marker xung đột. Nội dung
+đánh giá giữ đủ 40 ca, các thay đổi lần này chỉ nằm trong bốn file Markdown trên.
+
+**Giới hạn.** Chưa viết code hoặc chạy test chatbot. Chất lượng hiểu nghĩa của model
+thật và hiệu quả bộ lọc thực tế vẫn chưa xác minh. Quyết định này chỉ duyệt tài liệu.
+
+**Bước tiếp theo.** Khi được giao viết code riêng, bắt đầu U01 trong
+[kế hoạch triển khai](units.md).

@@ -30,6 +30,8 @@ Một yêu cầu sửa câu chữ trên màn hình thanh toán chỉ tác độn
 | Cập nhật controller, DTO, snapshot, Feign và FE | [Hợp đồng API](skills/backend-contract/SKILL.md) |
 | Cập nhật sản phẩm, đồng bộ chỉ mục, tìm kiếm và phân trang | [Catalog và search](skills/catalog-search/SKILL.md) |
 | Kiểm tra tiền, COD, VNPay, tranh chấp và Kafka | [Checkout và payout](skills/checkout-payout/SKILL.md) |
+| Thiết kế chatbot buyer, thêm tool hoặc tích hợp Python | [Hồ sơ chatbot](work/20261229-chatbot-service/work.md) và [skill service](skills/chatbot-service/SKILL.md) |
+| Kiểm thử adapter, quyền và chất lượng trả lời tiếng Việt | [Đánh giá chatbot](skills/chatbot-evaluation/SKILL.md) |
 | Hình dung đầu ra của một bug và một tính năng | [Hai tình huống đã đối chiếu mã nguồn](examples.md) |
 
 Đọc trực tiếp các skill từ liên kết. Khi một thay đổi chạm nhiều luồng, kết hợp các mục cần thiết

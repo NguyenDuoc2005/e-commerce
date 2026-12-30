@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "service": "notification",
+  "depends_on": [
+    "order"
+  ],
+  "note": "Event-driven service, no standalone demo database or email sends."
+}

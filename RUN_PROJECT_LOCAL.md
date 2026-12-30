@@ -10,6 +10,7 @@ Backend can chay bang source microservice trong `backend-microservice`.
 - Docker Desktop.
 - Java JDK 17.
 - Node.js + npm.
+- Python 3.10+ neu dung cong cu demo-data (chatbot co virtualenv rieng).
 - Port can trong:
   - `3307`: MySQL Docker.
   - `8761`: Eureka Discovery.
@@ -76,18 +77,33 @@ Tai khoan monitoring:
 
 Dung MySQL Docker publish ra host port `3307`.
 
+Cach khuyen nghi de bo sung data, giu du lieu dang co va chay ca chatbot:
+
+```powershell
+cd "C:\My Project\e-commerce"
+powershell -ExecutionPolicy Bypass -File backend-microservice\dev.ps1 up
+```
+
+Da co JAR Java dung phien ban source thi them `-SkipBuild`. Cong cu backup, chuan bi
+schema/migration, seed theo service, kiem tra, bat backend voi `-WithNotification
+-WithChatbot`, dong bo search mot lan va bat FE. Khong reset DB. Chatbot U02 co lich su
+mau da loc, chua co giao dien chatbot hay tra loi LLM. Xem [huong dan demo-seed](backend-microservice/tools/demo_seed/README.md)
+de dung `plan/apply/verify`, them service hoac them truong. Khong can lam lai buoc 5-6
+sau khi `dev.ps1 up` da bao READY.
+
 Neu chi muon tao database rong:
 
 ```powershell
 cd "C:\My Project\e-commerce"
-powershell -ExecutionPolicy Bypass -File backend-microservice\init-databases.ps1 -UseDocker
+powershell -ExecutionPolicy Bypass -File backend-microservice\tools\database\init-databases.ps1 -UseDocker
 ```
 
-Neu muon reset sach va nap data demo:
+Lenh reset cu ben duoi xoa DB, khong dung de bo sung service/truong moi. Chi dung khi
+chu dong muon mat du lieu cu; catalog trong shared seed cu khong thay seed P1 hien hanh:
 
 ```powershell
 cd "C:\My Project\e-commerce"
-powershell -ExecutionPolicy Bypass -File backend-microservice\reset-demo-databases.ps1 -UseDocker -Force
+powershell -ExecutionPolicy Bypass -File backend-microservice\tools\database\reset-demo-databases.ps1 -UseDocker -Force
 ```
 
 Tai khoan demo sau khi seed:
@@ -102,7 +118,7 @@ Lenh khuyen nghi de chay toan bo backend trong mot lan (tu khoi dong Docker Desk
 
 ```powershell
 cd "C:\My Project\e-commerce"
-powershell -ExecutionPolicy Bypass -File backend-microservice\start-backend.ps1
+powershell -ExecutionPolicy Bypass -File backend-microservice\dev.ps1 start
 ```
 
 Lenh nay khong reset du lieu hien co.
@@ -118,7 +134,7 @@ Chay tat ca service backend bang runner local:
 
 ```powershell
 cd "C:\My Project\e-commerce"
-powershell -ExecutionPolicy Bypass -File backend-microservice\run-all.ps1 -DbPort 3307
+powershell -ExecutionPolicy Bypass -File backend-microservice\tools\local\run-all.ps1 -DbPort 3307
 ```
 
 Runner se start cac service:
@@ -190,7 +206,7 @@ Neu can chay them `notification-service`:
 
 ```powershell
 cd "C:\My Project\e-commerce"
-powershell -ExecutionPolicy Bypass -File backend-microservice\run-all.ps1 -DbPort 3307 -WithNotification
+powershell -ExecutionPolicy Bypass -File backend-microservice\tools\local\run-all.ps1 -DbPort 3307 -WithNotification
 ```
 
 ## 6. Chay frontend
@@ -261,7 +277,7 @@ docker compose -f backend-microservice\docker-compose.yml up -d --build
 Cach nay se build tat ca service trong compose. Khi dev local, cach de debug de hon la:
 
 1. Docker chi chay ha tang o buoc 3.
-2. Backend chay bang `backend-microservice\run-all.ps1`.
+2. Backend chay bang `backend-microservice\tools\local\run-all.ps1`.
 3. FE chay bang `npm run dev`.
 
 ## 9. Dung du an
@@ -270,7 +286,7 @@ Dung backend local runner:
 
 ```powershell
 cd "C:\My Project\e-commerce"
-powershell -ExecutionPolicy Bypass -File backend-microservice\stop-all.ps1
+powershell -ExecutionPolicy Bypass -File backend-microservice\dev.ps1 stop
 ```
 
 Dung Docker infrastructure:
@@ -322,7 +338,7 @@ Neu gap loi `common-lib-0.0.1-SNAPSHOT.jar` bi lock, stop backend roi build lai:
 
 ```powershell
 cd "C:\My Project\e-commerce"
-powershell -ExecutionPolicy Bypass -File backend-microservice\stop-all.ps1
+powershell -ExecutionPolicy Bypass -File backend-microservice\dev.ps1 stop
 cd "C:\My Project\e-commerce\backend-microservice"
 .\gradlew.bat :common-lib:jar --no-daemon --max-workers=1
 ```
@@ -331,43 +347,28 @@ cd "C:\My Project\e-commerce\backend-microservice"
 
 ```powershell
 cd "C:\My Project\e-commerce"
-powershell -ExecutionPolicy Bypass -File backend-microservice\stop-all.ps1
-powershell -ExecutionPolicy Bypass -File backend-microservice\reset-demo-databases.ps1 -UseDocker -Force
-powershell -ExecutionPolicy Bypass -File backend-microservice\run-all.ps1 -DbPort 3307
+powershell -ExecutionPolicy Bypass -File backend-microservice\dev.ps1 stop
+powershell -ExecutionPolicy Bypass -File backend-microservice\tools\database\reset-demo-databases.ps1 -UseDocker -Force
+powershell -ExecutionPolicy Bypass -File backend-microservice\tools\local\run-all.ps1 -DbPort 3307
 ```
 
 ## 11. Thu tu chay nhanh
 
-Ban copy lan luot cac block nay neu moi pull code ve:
+Bat Docker Desktop, cai cac dieu kien o muc 1, roi chay tu thu muc goc:
 
 ```powershell
 cd "C:\My Project\e-commerce"
-docker compose -f backend-microservice\docker-compose.yml up -d mysql kafka kafka-ui elasticsearch kibana kafka-connect logstash filebeat prometheus grafana node-exporter cadvisor
-powershell -ExecutionPolicy Bypass -File backend-microservice\reset-demo-databases.ps1 -UseDocker -Force
+powershell -ExecutionPolicy Bypass -File backend-microservice\dev.ps1 up
 ```
 
-```powershell
-cd "C:\My Project\e-commerce\backend-microservice"
-.\gradlew.bat clean build --no-daemon
-```
-
-```powershell
-cd "C:\My Project\e-commerce"
-powershell -ExecutionPolicy Bypass -File backend-microservice\run-all.ps1 -DbPort 3307
-```
-
-```powershell
-cd "C:\My Project\e-commerce\FE"
-npm install
-npm run dev
-```
+Dung `up -SkipBuild` cho lan sau khi JAR Java khong doi. Du lieu cu duoc giu, khong
+can reset moi lan chay. Monitoring/Kafka UI la ha tang tuy chon o muc 3; CDC lien tuc
+can thiet lap rieng o muc 7. Them data theo [manifest cua tung service](backend-microservice/tools/demo_seed/README.md).
 
 Sau do mo:
 
 - FE: `http://localhost:6688`
 - Gateway: `http://localhost:8080`
 - Eureka: `http://localhost:8761`
-- Prometheus: `http://localhost:9090` khong can dang nhap
-- Grafana: `http://localhost:3000` voi `admin` / `admin123`
-- Kibana: `http://localhost:5601`
-- Kafka UI: `http://localhost:8090`
+- Neu bat ha tang tuy chon: Prometheus `http://localhost:9090`, Grafana `http://localhost:3000`,
+  Kibana `http://localhost:5601`, Kafka UI `http://localhost:8094`.

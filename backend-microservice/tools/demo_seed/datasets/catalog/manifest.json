@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "service": "catalog",
+  "database": "ecommerce_catalog",
+  "source": "catalog-service/src/main/resources/db/migration/manual/p1_product_domain_seed.sql",
+  "schema_source": "catalog-service/src/main/resources/db/migration/manual/p1_product_domain_reset.sql",
+  "depends_on": [
+    "seller"
+  ],
+  "natural_keys": {
+    "category_attribute_suggestion": [
+      "category_id",
+      "attribute_definition_id"
+    ],
+    "product_attribute_value": [
+      "product_id",
+      "attribute_definition_id",
+      "attribute_option_id",
+      "value_text",
+      "value_number",
+      "unit",
+      "display_order"
+    ],
+    "variant_axis_name_suggestion": [
+      "normalized_name"
+    ],
+    "product_image": [
+      "product_id",
+      "url",
+      "display_order"
+    ],
+    "product_variant_axis_value_mapping": [
+      "product_variant_id",
+      "axis_value_id"
+    ]
+  },
+  "checks": [
+    {
+      "table": "category",
+      "min": 8
+    },
+    {
+      "table": "product",
+      "min": 4
+    },
+    {
+      "table": "product_variant",
+      "min": 12
+    }
+  ],
+  "verify_sql": [
+    "catalog-service/src/main/resources/db/migration/manual/p1_product_domain_seed_verify.sql"
+  ]
+}

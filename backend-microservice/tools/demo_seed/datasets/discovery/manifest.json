@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "service": "discovery",
+  "depends_on": [],
+  "note": "Service registry, no business database."
+}

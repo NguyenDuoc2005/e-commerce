@@ -338,7 +338,7 @@ VITE_BASE_URL_CLIENT_SOCKET=localhost:8080
 ```powershell
 cd "C:\My Project\e-commerce"
 docker compose -f backend-microservice\docker-compose.yml up -d mysql kafka kafka-ui elasticsearch kibana kafka-connect logstash filebeat prometheus grafana node-exporter cadvisor
-powershell -ExecutionPolicy Bypass -File backend-microservice\reset-demo-databases.ps1 -UseDocker -Force
+powershell -ExecutionPolicy Bypass -File backend-microservice\tools\database\reset-demo-databases.ps1 -UseDocker -Force
 ```
 
 ```powershell
@@ -348,7 +348,7 @@ cd "C:\My Project\e-commerce\backend-microservice"
 
 ```powershell
 cd "C:\My Project\e-commerce"
-powershell -ExecutionPolicy Bypass -File backend-microservice\run-all.ps1 -DbPort 3307
+powershell -ExecutionPolicy Bypass -File backend-microservice\tools\local\run-all.ps1 -DbPort 3307
 ```
 
 ```powershell

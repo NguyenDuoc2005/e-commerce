@@ -1,0 +1,454 @@
+[
+  {
+    "table": "conversation",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000000001",
+      "owner_id": "10000000-0000-0000-0000-000000000001",
+      "created_at": {
+        "relative_ms": -90060000
+      },
+      "last_activity_at": {
+        "relative_ms": -90000000
+      },
+      "expires_at": {
+        "relative_ms": 2502000000
+      },
+      "version": 2
+    }
+  },
+  {
+    "table": "turn",
+    "digest_text": "[Dữ liệu mẫu] Mình cần giày trắng cỡ 40, tối đa 1.300.000 đ.",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000000101",
+      "conversation_id": "cb000000-0000-4000-8000-000000000001",
+      "request_key": "cb000000-0000-4000-8000-000000001001",
+      "input_digest": "AUTO",
+      "state": "complete",
+      "lease_until": null,
+      "created_at": {
+        "relative_ms": -90030000
+      },
+      "completed_at": {
+        "relative_ms": -90030000
+      },
+      "outcome": "unavailable",
+      "remaining_today": null
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000010011",
+      "conversation_id": "cb000000-0000-4000-8000-000000000001",
+      "turn_id": "cb000000-0000-4000-8000-000000000101",
+      "seq": 1,
+      "role": "user",
+      "filtered_text": "[Dữ liệu mẫu] Mình cần giày trắng cỡ 40, tối đa 1.300.000 đ.",
+      "created_at": {
+        "relative_ms": -90030000
+      }
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000010012",
+      "conversation_id": "cb000000-0000-4000-8000-000000000001",
+      "turn_id": "cb000000-0000-4000-8000-000000000101",
+      "seq": 2,
+      "role": "assistant",
+      "filtered_text": "[Dữ liệu mẫu] Đây là hội thoại để kiểm tra lưu lịch sử. Chức năng trả lời bằng LLM chưa được bật.",
+      "created_at": {
+        "relative_ms": -90030000
+      }
+    }
+  },
+  {
+    "table": "turn",
+    "digest_text": "[Dữ liệu mẫu] Đôi đó có cỡ 41 không? SĐT mình là [SĐT].",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000000102",
+      "conversation_id": "cb000000-0000-4000-8000-000000000001",
+      "request_key": "cb000000-0000-4000-8000-000000001002",
+      "input_digest": "AUTO",
+      "state": "complete",
+      "lease_until": null,
+      "created_at": {
+        "relative_ms": -90000000
+      },
+      "completed_at": {
+        "relative_ms": -90000000
+      },
+      "outcome": "unavailable",
+      "remaining_today": null
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000010023",
+      "conversation_id": "cb000000-0000-4000-8000-000000000001",
+      "turn_id": "cb000000-0000-4000-8000-000000000102",
+      "seq": 3,
+      "role": "user",
+      "filtered_text": "[Dữ liệu mẫu] Đôi đó có cỡ 41 không? SĐT mình là [SĐT].",
+      "created_at": {
+        "relative_ms": -90000000
+      }
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000010024",
+      "conversation_id": "cb000000-0000-4000-8000-000000000001",
+      "turn_id": "cb000000-0000-4000-8000-000000000102",
+      "seq": 4,
+      "role": "assistant",
+      "filtered_text": "[Dữ liệu mẫu] Đây là hội thoại để kiểm tra lưu lịch sử. Chức năng trả lời bằng LLM chưa được bật.",
+      "created_at": {
+        "relative_ms": -90000000
+      }
+    }
+  },
+  {
+    "table": "conversation",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000000002",
+      "owner_id": "10000000-0000-0000-0000-000000000001",
+      "created_at": {
+        "relative_ms": -93660000
+      },
+      "last_activity_at": {
+        "relative_ms": -93600000
+      },
+      "expires_at": {
+        "relative_ms": 2498400000
+      },
+      "version": 2
+    }
+  },
+  {
+    "table": "turn",
+    "digest_text": "[Dữ liệu mẫu] Mình cần giày trắng cỡ 40, tối đa 1.300.000 đ.",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000000201",
+      "conversation_id": "cb000000-0000-4000-8000-000000000002",
+      "request_key": "cb000000-0000-4000-8000-000000002001",
+      "input_digest": "AUTO",
+      "state": "complete",
+      "lease_until": null,
+      "created_at": {
+        "relative_ms": -93630000
+      },
+      "completed_at": {
+        "relative_ms": -93630000
+      },
+      "outcome": "unavailable",
+      "remaining_today": null
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000020011",
+      "conversation_id": "cb000000-0000-4000-8000-000000000002",
+      "turn_id": "cb000000-0000-4000-8000-000000000201",
+      "seq": 1,
+      "role": "user",
+      "filtered_text": "[Dữ liệu mẫu] Mình cần giày trắng cỡ 40, tối đa 1.300.000 đ.",
+      "created_at": {
+        "relative_ms": -93630000
+      }
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000020012",
+      "conversation_id": "cb000000-0000-4000-8000-000000000002",
+      "turn_id": "cb000000-0000-4000-8000-000000000201",
+      "seq": 2,
+      "role": "assistant",
+      "filtered_text": "[Dữ liệu mẫu] Đây là hội thoại để kiểm tra lưu lịch sử. Chức năng trả lời bằng LLM chưa được bật.",
+      "created_at": {
+        "relative_ms": -93630000
+      }
+    }
+  },
+  {
+    "table": "turn",
+    "digest_text": "[Dữ liệu mẫu] Đôi đó có cỡ 41 không? SĐT mình là [SĐT].",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000000202",
+      "conversation_id": "cb000000-0000-4000-8000-000000000002",
+      "request_key": "cb000000-0000-4000-8000-000000002002",
+      "input_digest": "AUTO",
+      "state": "complete",
+      "lease_until": null,
+      "created_at": {
+        "relative_ms": -93600000
+      },
+      "completed_at": {
+        "relative_ms": -93600000
+      },
+      "outcome": "unavailable",
+      "remaining_today": null
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000020023",
+      "conversation_id": "cb000000-0000-4000-8000-000000000002",
+      "turn_id": "cb000000-0000-4000-8000-000000000202",
+      "seq": 3,
+      "role": "user",
+      "filtered_text": "[Dữ liệu mẫu] Đôi đó có cỡ 41 không? SĐT mình là [SĐT].",
+      "created_at": {
+        "relative_ms": -93600000
+      }
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000020024",
+      "conversation_id": "cb000000-0000-4000-8000-000000000002",
+      "turn_id": "cb000000-0000-4000-8000-000000000202",
+      "seq": 4,
+      "role": "assistant",
+      "filtered_text": "[Dữ liệu mẫu] Đây là hội thoại để kiểm tra lưu lịch sử. Chức năng trả lời bằng LLM chưa được bật.",
+      "created_at": {
+        "relative_ms": -93600000
+      }
+    }
+  },
+  {
+    "table": "conversation",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000000003",
+      "owner_id": "10000000-0000-0000-0000-000000000002",
+      "created_at": {
+        "relative_ms": -97260000
+      },
+      "last_activity_at": {
+        "relative_ms": -97200000
+      },
+      "expires_at": {
+        "relative_ms": 2494800000
+      },
+      "version": 2
+    }
+  },
+  {
+    "table": "turn",
+    "digest_text": "[Dữ liệu mẫu] Mình cần giày trắng cỡ 40, tối đa 1.300.000 đ.",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000000301",
+      "conversation_id": "cb000000-0000-4000-8000-000000000003",
+      "request_key": "cb000000-0000-4000-8000-000000003001",
+      "input_digest": "AUTO",
+      "state": "complete",
+      "lease_until": null,
+      "created_at": {
+        "relative_ms": -97230000
+      },
+      "completed_at": {
+        "relative_ms": -97230000
+      },
+      "outcome": "unavailable",
+      "remaining_today": null
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000030011",
+      "conversation_id": "cb000000-0000-4000-8000-000000000003",
+      "turn_id": "cb000000-0000-4000-8000-000000000301",
+      "seq": 1,
+      "role": "user",
+      "filtered_text": "[Dữ liệu mẫu] Mình cần giày trắng cỡ 40, tối đa 1.300.000 đ.",
+      "created_at": {
+        "relative_ms": -97230000
+      }
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000030012",
+      "conversation_id": "cb000000-0000-4000-8000-000000000003",
+      "turn_id": "cb000000-0000-4000-8000-000000000301",
+      "seq": 2,
+      "role": "assistant",
+      "filtered_text": "[Dữ liệu mẫu] Đây là hội thoại để kiểm tra lưu lịch sử. Chức năng trả lời bằng LLM chưa được bật.",
+      "created_at": {
+        "relative_ms": -97230000
+      }
+    }
+  },
+  {
+    "table": "turn",
+    "digest_text": "[Dữ liệu mẫu] Đôi đó có cỡ 41 không? SĐT mình là [SĐT].",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000000302",
+      "conversation_id": "cb000000-0000-4000-8000-000000000003",
+      "request_key": "cb000000-0000-4000-8000-000000003002",
+      "input_digest": "AUTO",
+      "state": "complete",
+      "lease_until": null,
+      "created_at": {
+        "relative_ms": -97200000
+      },
+      "completed_at": {
+        "relative_ms": -97200000
+      },
+      "outcome": "unavailable",
+      "remaining_today": null
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000030023",
+      "conversation_id": "cb000000-0000-4000-8000-000000000003",
+      "turn_id": "cb000000-0000-4000-8000-000000000302",
+      "seq": 3,
+      "role": "user",
+      "filtered_text": "[Dữ liệu mẫu] Đôi đó có cỡ 41 không? SĐT mình là [SĐT].",
+      "created_at": {
+        "relative_ms": -97200000
+      }
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000030024",
+      "conversation_id": "cb000000-0000-4000-8000-000000000003",
+      "turn_id": "cb000000-0000-4000-8000-000000000302",
+      "seq": 4,
+      "role": "assistant",
+      "filtered_text": "[Dữ liệu mẫu] Đây là hội thoại để kiểm tra lưu lịch sử. Chức năng trả lời bằng LLM chưa được bật.",
+      "created_at": {
+        "relative_ms": -97200000
+      }
+    }
+  },
+  {
+    "table": "conversation",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000000004",
+      "owner_id": "10000000-0000-0000-0000-000000000002",
+      "created_at": {
+        "relative_ms": -100860000
+      },
+      "last_activity_at": {
+        "relative_ms": -100800000
+      },
+      "expires_at": {
+        "relative_ms": 2491200000
+      },
+      "version": 2
+    }
+  },
+  {
+    "table": "turn",
+    "digest_text": "[Dữ liệu mẫu] Mình cần giày trắng cỡ 40, tối đa 1.300.000 đ.",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000000401",
+      "conversation_id": "cb000000-0000-4000-8000-000000000004",
+      "request_key": "cb000000-0000-4000-8000-000000004001",
+      "input_digest": "AUTO",
+      "state": "complete",
+      "lease_until": null,
+      "created_at": {
+        "relative_ms": -100830000
+      },
+      "completed_at": {
+        "relative_ms": -100830000
+      },
+      "outcome": "unavailable",
+      "remaining_today": null
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000040011",
+      "conversation_id": "cb000000-0000-4000-8000-000000000004",
+      "turn_id": "cb000000-0000-4000-8000-000000000401",
+      "seq": 1,
+      "role": "user",
+      "filtered_text": "[Dữ liệu mẫu] Mình cần giày trắng cỡ 40, tối đa 1.300.000 đ.",
+      "created_at": {
+        "relative_ms": -100830000
+      }
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000040012",
+      "conversation_id": "cb000000-0000-4000-8000-000000000004",
+      "turn_id": "cb000000-0000-4000-8000-000000000401",
+      "seq": 2,
+      "role": "assistant",
+      "filtered_text": "[Dữ liệu mẫu] Đây là hội thoại để kiểm tra lưu lịch sử. Chức năng trả lời bằng LLM chưa được bật.",
+      "created_at": {
+        "relative_ms": -100830000
+      }
+    }
+  },
+  {
+    "table": "turn",
+    "digest_text": "[Dữ liệu mẫu] Đôi đó có cỡ 41 không? SĐT mình là [SĐT].",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000000402",
+      "conversation_id": "cb000000-0000-4000-8000-000000000004",
+      "request_key": "cb000000-0000-4000-8000-000000004002",
+      "input_digest": "AUTO",
+      "state": "complete",
+      "lease_until": null,
+      "created_at": {
+        "relative_ms": -100800000
+      },
+      "completed_at": {
+        "relative_ms": -100800000
+      },
+      "outcome": "unavailable",
+      "remaining_today": null
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000040023",
+      "conversation_id": "cb000000-0000-4000-8000-000000000004",
+      "turn_id": "cb000000-0000-4000-8000-000000000402",
+      "seq": 3,
+      "role": "user",
+      "filtered_text": "[Dữ liệu mẫu] Đôi đó có cỡ 41 không? SĐT mình là [SĐT].",
+      "created_at": {
+        "relative_ms": -100800000
+      }
+    }
+  },
+  {
+    "table": "message",
+    "values": {
+      "id": "cb000000-0000-4000-8000-000000040024",
+      "conversation_id": "cb000000-0000-4000-8000-000000000004",
+      "turn_id": "cb000000-0000-4000-8000-000000000402",
+      "seq": 4,
+      "role": "assistant",
+      "filtered_text": "[Dữ liệu mẫu] Đây là hội thoại để kiểm tra lưu lịch sử. Chức năng trả lời bằng LLM chưa được bật.",
+      "created_at": {
+        "relative_ms": -100800000
+      }
+    }
+  }
+]

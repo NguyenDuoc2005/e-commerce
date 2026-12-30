@@ -7,7 +7,7 @@ from sqlalchemy.engine import URL
 
 from .config import ConfigurationError
 
-SCHEMA_REVISION = "001"
+SCHEMA_REVISION = "002"
 
 
 def database_url():
@@ -43,7 +43,7 @@ def check_schema(engine):
                 raise ConfigurationError("Database scope is invalid")
         versions = list(connection.scalars(text("SELECT version_num FROM alembic_version")))
         if versions != [SCHEMA_REVISION]:
-            raise ConfigurationError("Chatbot migration 001 is required")
-        from .tables import conversation, message, turn
-        for table in (conversation, turn, message):
+            raise ConfigurationError("Chatbot migration 002 is required")
+        from .tables import conversation, message, turn, daily_usage, job_lease
+        for table in (conversation, turn, message, daily_usage, job_lease):
             connection.execute(table.select().limit(0))

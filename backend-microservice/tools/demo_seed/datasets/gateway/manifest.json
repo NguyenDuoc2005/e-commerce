@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "service": "gateway",
+  "depends_on": [
+    "auth"
+  ],
+  "note": "Gateway routes, no business database."
+}

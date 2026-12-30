@@ -1,6 +1,6 @@
 # Chatbot cho người mua · Hồ sơ AI-DLC
 
-**U01 đã duyệt và commit · U02 `DONE`, chủ dự án đã duyệt kết quả**
+**U01–U02 đã duyệt và commit · U03 `AWAITING_REVIEW` kết quả · Chỉ U03**
 
 Ngày 29/12/2026 · Mốc khảo sát ban đầu `02237c4` · Phạm vi duyệt ban đầu là tài liệu
 và skill. Quyền triển khai U01 và mốc nguồn hiện tại được ghi ở cuối hồ sơ.
@@ -128,13 +128,13 @@ không đáng tin cậy theo [hướng dẫn phòng prompt injection](https://pl
 
 ### Chạy và dừng dịch vụ
 
-- [run-all.ps1](../../../../backend-microservice/run-all.ps1) dùng `bootJar`, tìm JAR và ghi lệnh
+- [run-all.ps1](../../../../backend-microservice/tools/local/run-all.ps1) dùng `bootJar`, tìm JAR và ghi lệnh
   vào `*.run.cmd`. Cần mô tả nhánh chạy Python riêng, migration cho `ecommerce_chatbot`,
   đăng ký Eureka và truyền bí mật qua môi trường tiến trình. Không ghi API key vào file lệnh.
-- [stop-all.ps1](../../../../backend-microservice/stop-all.ps1) nhận diện tiến trình theo repo và tên module,
+- [stop-all.ps1](../../../../backend-microservice/tools/local/stop-all.ps1) nhận diện tiến trình theo repo và tên module,
   kiểm thêm cổng rồi dọn file PID. Cần quy định cách nhận đúng tiến trình Python, dừng có kiểm soát
   và hủy đăng ký Eureka. Không dừng mọi tiến trình Python trên máy.
-- [start-backend.ps1](../../../../backend-microservice/start-backend.ps1) kiểm 8 DB cụ thể, 11 health endpoint
+- [start-backend.ps1](../../../../backend-microservice/tools/local/start-backend.ps1) kiểm 8 DB cụ thể, 11 health endpoint
   và 10 đăng ký Eureka. [Prometheus](../../../../backend-microservice/monitoring/prometheus/prometheus.yml)
   có danh sách đích cố định. Runbook cần nêu cách tích hợp khi bật chatbot và giữ nguyên
   cách chạy cũ khi tắt.
@@ -434,3 +434,127 @@ Khôi phục binary tương thích schema hoặc snapshot đã duyệt trong nhi
 đánh dấu đã duyệt, yêu cầu commit riêng U02 rồi triển khai chỉ U03. U02 là `DONE`,
 đã duyệt kết quả. Quyền commit chỉ gồm U02, không gồm công cụ/seed đang sửa riêng.
 Sau commit U02 mới bắt đầu U03; chưa có quyền U04 hoặc phát hành. U01 giữ mốc `5d9975d`.
+
+## Construction U03
+
+Ngày 30/12/2026. U02 được chủ dự án tự thử, duyệt và commit riêng tại `b330674`.
+Snapshot stage độc lập và working tree cùng đạt 74 test trước commit. Stage đã tách
+riêng các dòng đường dẫn tools; không commit engine/tooling/seed đang sửa ngoài U02.
+
+Chủ dự án giao “rồi làm U03. Chỉ U03”, là quyền triển khai unit đã mô tả trong units.
+Áp dụng skill chatbot-service và chatbot-evaluation. Phạm vi migration 002, quota,
+chống lặp, lease, token ledger, cleanup và metric; không LLM/tool/UI/SSE/chi phí tiền.
+
+Thiết kế thực hiện: 20 tin/buyer/ngày theo UTC+7 (Asia/Ho_Chi_Minh), có cấu hình nguyên
+dương. Giữ suất và tin/turn trong cùng transaction, replay trước quota, lưu remainingToday
+để trả lại nguyên kết quả. Giữ suất sau lỗi đã commit và sau xóa hội thoại. Dùng giờ DB
+cho production, clock inject chỉ trong test. Migration backfill số tin U02 đã nhận.
+Token ledger giữ chỗ/quyết toán một lần theo turn, usage thiếu giữ dự trù tới hết ngày;
+chưa phát sinh usage hãng trong U03. Lease turn 60 giây, job 60 giây, lô 100, quét lịch
+sử mỗi giờ; job kiểm holder/hạn trước và sau xóa, rollback lô khi mất lease/lỗi.
+
+| AC U03 | Bằng chứng cần đạt |
+|---|---|
+| U03-01 | Migration rỗng/001 → 002/idempotent, giữ lịch sử, backfill usage, gate schema. |
+| U03-02 | Tin 20 được nhận/21 trả 429 + Retry-After; hai worker tranh suất cuối chỉ một thắng; qua ngày/config đổi, replay/body khác/xóa không reset quota. |
+| U03-03 | Lease hết/turn lỗi/crash không ghi trả lời muộn, không gọi lại provider; reserve/settle token không lặp, unknown giữ dự trù. |
+| U03-04 | Hai worker giành job, mất lease, renew hội thoại trước xóa, rollback lô và chạy lại; không xóa lịch sử còn hạn, không reset usage hôm nay. |
+| U03-05 | Scheduler startup/shutdown, metric không chứa nội dung/ID, lỗi DB fail closed; test offline và MySQL test riêng, không chạm stack/data local. |
+
+Kiểm bắt buộc: pytest boundary/history/limits offline; migration và tranh chấp với
+hai connection trên MySQL cô lập; checker tài liệu/diff; tự review P0/P1. Chưa chạy
+LLM thật, không migrate/reset DB chủ dự án hoặc commit U03 nếu chưa được giao.
+
+### Tiếp tục sau gián đoạn và kết quả U03
+
+Đã đọc lại work/units, status, diff và log Git theo yêu cầu mới nhất. U02 đã commit tại
+`b330674`; không còn U02 chờ commit. Index rỗng khi tiếp tục. Giữ nguyên tooling/seed
+và các thay đổi ngoài unit đang có. Quyền lượt này chỉ tiếp tục U03, chạy test và cập
+nhật hồ sơ; **không stage/commit**, không U04.
+
+Phần đã có trước gián đoạn: migration 002, quota/chống lặp, lease, token ledger,
+maintenance/metrics, 115 test offline và integration MySQL/lifecycle cơ bản. Không viết
+lại các phần đó. Phần hoàn thiện: thêm ca HTTP quota 20/21 qua gateway, kiểm lại fence
+sau lọc trước ghi phản hồi, scheduler/fail-closed, unknown usage khi xóa, lỗi acquisition
+job có metric và cleanup quota qua nửa đêm trên MySQL. Cập nhật tài liệu và lệnh test.
+
+| AC U03 | Kết quả quan sát |
+|---|---|
+| U03-01 | **PASS** SQLite và MySQL riêng: từ rỗng/001 lên 002, chạy lại không nhân dữ liệu. Tin cũ giữ nguyên, daily_usage backfill đúng ngày UTC+7, turn running có lease. Sai revision bị chặn trước Eureka/job. |
+| U03-02 | **PASS** Hai engine MySQL tranh suất 20 trên hai hội thoại: một nhận, một 429, accepted=20. Cùng key tranh nhau chỉ một admission. Qua gateway thật tin 20 nhận, 21 trả 429/Retry-After, replay nguyên kết quả, xóa không reset quota. Offline kiểm đổi hạn mức, nửa đêm, owner và rollback trước commit. |
+| U03-03 | **PASS** Thu hồi turn quá lease, chặn reply/renew muộn, kiểm lại sau lọc. Reservation/settlement qua hai connection không cộng hai lần; unknown giữ dự trù, xóa không hoàn quota/token. Chưa có provider để tự replay hoặc phát sinh chi phí. |
+| U03-04 | **PASS** Hai connection MySQL giành job chỉ một holder; takeover chặn holder cũ. Kiểm gia hạn trước cleanup, mất lease sau DELETE rollback thật và lượt tiếp chạy lại. Usage ngày cũ chờ turn running; usage hôm nay giữ nguyên. Offline có ca lỗi SQL giữa lô và recheck hạn ngay trước xóa. |
+| U03-05 | **PASS** Scheduler dừng poll và chờ batch; schema lỗi không start worker; lỗi đóng worker vẫn đóng Eureka. DB quota lỗi trả 503 và không ghi turn/tin. Metric tên hữu hạn, không có nhãn ID hay nội dung. Gateway/JWT/header/owner và runner PID/heartbeat/deregister hồi quy đạt. |
+
+Lệnh tại `backend-microservice/chatbot-service/`:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m pytest -q --strict-markers -m '(boundary or history or limits) and not integration and not live' --tb=short
+.\.venv\Scripts\python.exe -B -m pip check
+# Chọn JDK phù hợp bằng tools/local/java.ps1 cho subprocess, không đổi Java toàn máy.
+.\.venv\Scripts\python.exe -B -u tests/integration_u03.py
+.\.venv\Scripts\python.exe -B -u tests/integration_u03.py --mysql-only
+```
+
+**122 test offline đạt**, pip check đạt. Full integration gồm MySQL 8.4 riêng,
+Eureka/gateway/Python cổng tạm và PowerShell runner đạt. Lượt MySQL-only bổ sung xác
+minh cleanup usage qua ngày đạt. Mọi container test được kiểm nhãn trước khi dừng;
+tiến trình thử đều đã dừng. Không migrate/reset/seed hoặc restart DB/stack của chủ dự án.
+Hai warning deprecation dependency Python còn như trước, không có test lỗi.
+
+Tại root: 29 test seed, 14 test tooling, 21 test checker tài liệu, checker link/UTF-8
+và diff đều đạt. Test tooling kiểm cả parse PowerShell và dispatch; không gọi LLM.
+
+### Phạm vi file và review U03
+
+- Service: `config`, `database`, `tables`, `history`, `app`, metadata unit Eureka;
+  thêm `limits.py`, `maintenance.py`, `metrics.py`, migration `002_limits.py`.
+  Migration 001 và bộ lọc U02 giữ nguyên, không thêm entity/service DB khác.
+- Test: thêm `test_limits.py`, `mysql_limits.py`, `integration_u03.py`; cập nhật
+  schema/remainingToday trong hồi quy history, conftest hỗ trợ revision, bài gateway
+  nhận cờ kiểm U03. Sửa helper teardown để vẫn đóng resource khi worker lỗi.
+- Tích hợp local bắt buộc cho U03: `dev.ps1` chỉ thêm marker limits và đổi đích test
+  MySQL sang U03; helper `tools/local/chatbot-runner.ps1` chỉ thêm whitelist ba biến
+  U03 và nhãn unit; manifest chatbot và adapter prepare đổi revision yêu cầu sang 002.
+  Các file tools vốn chưa tracked chứa nhiều thay đổi trước đó: không stage cả thư
+  mục khi chỉ muốn commit U03. Những thay đổi dọn thư mục/engine/seed khác ngoài các
+  dòng vừa nêu vẫn thuộc công việc trước, không thuộc U03.
+- Tài liệu: README chatbot, work/units/testing/runbook; README demo chỉ cập nhật trạng
+  thái và revision U03. Các hunk `tools/local` trong README/test_boundary/runner test
+  đã tồn tại do chuyển thư mục, không phải thay đổi nghiệp vụ U03.
+
+Review P0/P1: quota và tin nằm cùng transaction, khóa hội thoại rồi usage, so owner
+trước quota/replay. Không hoàn suất sau lỗi đã commit/xóa. Lease có holder UUID, kiểm
+giờ DB và rollback khi hết hạn; không ghi lại hội thoại đã xóa. SQL/log không chứa chat
+hoặc credential; metrics không có cardinality theo buyer. Không có thay đổi tiền,
+saga, checkout, API Java, FE, tool hoặc SDK/provider. Không phát hiện lỗi chặn còn lại
+trong phạm vi kiểm chứng. U03 là `AWAITING_REVIEW` kết quả, chưa tự ghi đã được duyệt.
+
+### Vận hành, giới hạn và bàn giao U03
+
+API giữ payload cũ; `remainingToday` của turn mới đổi từ null sang số nguyên không âm,
+replay giữ nguyên snapshot (turn U02 cũ có thể null). Thêm 429 và Retry-After như thiết
+kế đã duyệt. `/metrics` chỉ trực tiếp ở Python, gateway không công khai route này.
+Ba cấu hình mới nằm trong README/runbook, không sửa `.env` hiện có.
+
+Chưa chạy migration 002 trên MySQL đang dùng của chủ dự án; chưa deploy/restart bản
+U03 trên stack đó. Khi tự thử, dừng chatbot cũ, backup rồi migrate bằng account DDL
+riêng trước start U03. Không chạy U02/U03 cùng DB trong giai đoạn chuyển. Không có
+LLM, tool, UI, SSE, giới hạn theo tiền hay đánh giá model thật. Chưa có baseline tải
+hoặc SLA. Token ledger được kiểm bằng fixture, không phải bằng usage hãng thật.
+
+Backfill chỉ đếm turn U02 còn trong DB; không thể phục hồi số tin đã xóa trước U03.
+Job dọn theo lô, có thể còn backlog khi vượt trần mỗi lượt. Counter metric theo process,
+daily_usage mới là dữ liệu quota bền vững. Thời hạn backup cần quản lý ngoài job này.
+
+Hoàn tác: dừng nhận tin/worker, giữ bảng quota/lease/lịch sử. Không downgrade xóa dữ
+liệu hoặc quay về binary U02 vốn từ chối schema 002; dùng binary tương thích 002 và
+đối soát backup nếu cần trong nhiệm vụ riêng. Không commit hay stage U03 theo yêu cầu
+mới nhất. Bước tiếp: chủ dự án review/tự thử U03. Không triển khai U04.
+
+**Quyền commit bổ sung.** Sau các lượt trên, chủ dự án yêu cầu “giờ commit hết đi”,
+cho phép commit U03 cùng tooling/seed/script root đang có. Quyền này thay yêu cầu
+không commit trước đó, không cấp quyền deploy hoặc triển khai U04. U02 vẫn tách riêng
+tại `b330674`. Kiểm lại trước commit: 122 test offline và pip check đạt; giữ bằng chứng
+integration MySQL/gateway đã ghi, không chạy lại stack hoặc migrate DB để commit.
+Chưa có xác nhận người dùng tự thử/duyệt U03, nên giữ `AWAITING_REVIEW` kết quả.

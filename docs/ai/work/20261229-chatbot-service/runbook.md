@@ -2,15 +2,15 @@
 
 [Hồ sơ](work.md) · [Thiết kế](design.md) · [ADR](adr.md) · [Kiểm thử](testing.md)
 
-**Trạng thái hiện tại.** U01 đã duyệt. U02 có lịch sử thật trên DB `ecommerce_chatbot`,
-migration 001, lọc dữ liệu, owner, phân trang, xóa và kiểm hết hạn 30 ngày. Xem
-[cách chạy U02](../../../../backend-microservice/chatbot-service/README.md).
+**Trạng thái hiện tại.** U01–U02 đã duyệt và commit riêng. U03 có migration 002, quota,
+lease turn/job, token ledger, cleanup và metric, tiếp tục giữ lọc/owner/hạn của U02.
+Xem [cách chạy U03](../../../../backend-microservice/chatbot-service/README.md).
 Fixture U01 đã gỡ, startup từ chối nếu còn bật `CHATBOT_U01_FIXTURE_ENABLED=true`.
 Migration chạy tường minh trước khi start. Runner chỉ kiểm đúng schema rồi mới chạy.
-Job dọn, quota, model, metrics và SSE vẫn thuộc unit sau. Chưa có lời gọi LLM.
+Chưa có lời gọi LLM, tool, UI hoặc SSE; các phần đó vẫn thuộc unit sau.
 Route U01 được quản lý bởi [ChatbotRouteConfig](../../../../backend-microservice/api-gateway/src/main/java/com/ecommerce/gateway/config/ChatbotRouteConfig.java)
 với `CHATBOT_ENABLED=true`, độc lập với danh sách route YAML. Các bước trong bảng dưới
-về metrics và job chỉ áp dụng khi triển khai unit tương ứng. Với U02, chuẩn bị DB
+về LLM và chi phí chỉ áp dụng khi triển khai unit tương ứng. Với U03, chuẩn bị DB
 và chạy `alembic upgrade head` trước, không tự tạo bảng lúc nhận request. Tên helper
 runner vẫn giữ tương thích U01, truyền riêng các biến DB chatbot cho tiến trình Python.
 
@@ -34,12 +34,25 @@ LLM_PROVIDER=claude
 LLM_MODEL=claude-haiku-5-5
 ANTHROPIC_API_KEY=
 CHATBOT_DAILY_MESSAGES=20
+CHATBOT_TURN_LEASE_SECONDS=60
+CHATBOT_CLEANUP_INTERVAL_SECONDS=3600
 CHATBOT_MAX_TOOL_ROUNDS=5
 CHATBOT_QUOTA_TIMEZONE=Asia/Ho_Chi_Minh
 CHATBOT_MAX_CONTEXT_TOKENS=8192
 CHATBOT_MAX_OUTPUT_TOKENS=512
 CHATBOT_TURN_TIMEOUT_SECONDS=30
 ```
+
+U03 chỉ đọc cấu hình gateway/DB/Eureka, `CHATBOT_DAILY_MESSAGES`,
+`CHATBOT_TURN_LEASE_SECONDS` và `CHATBOT_CLEANUP_INTERVAL_SECONDS`. Quota ngày cố định
+UTC+7 (`Asia/Ho_Chi_Minh`), không nhận timezone tùy ý. Các biến LLM/tool/context/timeout
+khác trong mẫu là kế hoạch cho unit sau, chưa dùng để mở model hay tool.
+
+Trước khi chuyển từ U02, dừng chatbot cũ, backup DB theo quy trình môi trường rồi
+chạy `alembic upgrade head` bằng account DDL riêng. Schema 002 backfill quota theo
+turn U02 còn lưu; lịch sử đã xóa trước U03 không thể truy ngược số tin đã dùng.
+Không chạy U02 song song U03 trên cùng DB. Không downgrade/xóa hai bảng quota/lease
+để quay lui vì sẽ làm mất hạn mức; dùng binary tương thích 002 và giữ dữ liệu.
 
 Đến hết U06 chỉ cần Claude để chạy tính năng đợt 1. Không cài SDK OpenAI hoặc yêu cầu
 bảng giá cho mốc này. Hai biến dự kiến dưới đây thuộc các unit riêng sau U06.
@@ -72,10 +85,10 @@ bảng giá cho mốc này. Hai biến dự kiến dưới đây thuộc các un
 
 | Nơi thay đổi | Hành vi yêu cầu |
 |---|---|
-| [run-all.ps1](../../../../backend-microservice/run-all.ps1) | Thêm switch `-WithChatbot` mặc định tắt. Khi tắt không kiểm Python, key hoặc DB chatbot. Khi bật, kiểm cấu hình, cổng và môi trường trước khi khởi động. Không thêm chatbot vào `$modules` hoặc `Start-ServiceProcess` vốn tìm JAR và sinh file lệnh. |
+| [run-all.ps1](../../../../backend-microservice/tools/local/run-all.ps1) | Thêm switch `-WithChatbot` mặc định tắt. Khi tắt không kiểm Python, key hoặc DB chatbot. Khi bật, kiểm cấu hình, cổng và môi trường trước khi khởi động. Không thêm chatbot vào `$modules` hoặc `Start-ServiceProcess` vốn tìm JAR và sinh file lệnh. |
 | Nhánh Python của runner | Dùng interpreter riêng trong thư mục service, môi trường con được lọc, thư mục làm việc tuyệt đối. Chạy migration đã duyệt một lần, chờ Eureka rồi khởi động ASGI không reload. Lưu PID thật, thời điểm bắt đầu, đường dẫn và instance ID cho stop. Kiểm health và đăng ký trước khi báo sẵn sàng. |
-| [start-backend.ps1](../../../../backend-microservice/start-backend.ps1) | Nhận và truyền switch. Kiểm điều kiện trước khi dừng các dịch vụ cũ. Giữ kiểm tra 8 DB Java, kiểm DB chatbot riêng nếu bật. Danh sách health từ 11 lên 12 và đăng ký từ 10 lên 11 khi bật. Không in đuôi log chưa lọc của Python. |
-| [stop-all.ps1](../../../../backend-microservice/stop-all.ps1) | Xử lý chatbot **trước** quét tiến trình và dọn `*.pid`. Xác nhận PID, thời điểm, đường dẫn và repo. Dừng nhận tin, rút Eureka, chờ lượt và job, hủy khi hết thời gian, thu hồi lease rồi dừng đúng tiến trình. Nếu không chứng minh được owner, không kill hay xóa bằng chứng. Không chọn PID chỉ theo tên Python hoặc cổng. |
+| [start-backend.ps1](../../../../backend-microservice/tools/local/start-backend.ps1) | Nhận và truyền switch. Kiểm điều kiện trước khi dừng các dịch vụ cũ. Giữ kiểm tra 8 DB Java, kiểm DB chatbot riêng nếu bật. Danh sách health từ 11 lên 12 và đăng ký từ 10 lên 11 khi bật. Không in đuôi log chưa lọc của Python. |
+| [stop-all.ps1](../../../../backend-microservice/tools/local/stop-all.ps1) | Xử lý chatbot **trước** quét tiến trình và dọn `*.pid`. Xác nhận PID, thời điểm, đường dẫn và repo. Dừng nhận tin, rút Eureka, chờ lượt và job, hủy khi hết thời gian, thu hồi lease rồi dừng đúng tiến trình. Nếu không chứng minh được owner, không kill hay xóa bằng chứng. Không chọn PID chỉ theo tên Python hoặc cổng. |
 | [Gateway](../../../../backend-microservice/api-gateway/src/main/resources/application.yml) | Thêm route tường minh `/api/v1/buyer/chatbot/**`, giữ nguyên path đến `lb://chatbot-service`. Không đổi bộ lọc buyer, chat seller, discovery locator hoặc công khai endpoint vận hành. Chỉ bật route theo môi trường đã chuẩn bị. |
 | [Prometheus](../../../../backend-microservice/monitoring/prometheus/prometheus.yml) | Khai báo riêng đích `/metrics` của Python nếu bật. Địa chỉ phải truy cập được từ tiến trình thu thập. Kiểm riêng trường hợp Prometheus chạy trong Docker và chatbot chạy trên Windows. Không giả định loopback trong container là máy host. |
 
@@ -94,9 +107,9 @@ cổng mà chưa cập nhật địa chỉ quảng bá và đích thu thập.
    `python -m alembic upgrade head` một lần và đối chiếu revision. Không chạy đồng thời
    từ nhiều worker. Nếu sai DB hoặc có nhiều head chưa xử lý, dừng.
 3. Sau khi có runner mới, từ gốc repo dùng lệnh dự kiến
-   `powershell -ExecutionPolicy Bypass -File backend-microservice\start-backend.ps1 -WithChatbot`.
+   `powershell -ExecutionPolicy Bypass -File backend-microservice\tools\local\start-backend.ps1 -WithChatbot`.
    Khi tự quản hạ tầng và đã build đúng bản, có thể dùng
-   `powershell -ExecutionPolicy Bypass -File backend-microservice\run-all.ps1 -DbPort 3307 -WithNotification -WithChatbot`.
+   `powershell -ExecutionPolicy Bypass -File backend-microservice\tools\local\run-all.ps1 -DbPort 3307 -WithNotification -WithChatbot`.
    Không chạy nối tiếp hai runner. Không dùng `start-backend.ps1` để kiểm tra một stack
    đang được người khác sử dụng vì script hiện dừng phiên cũ.
 4. Kiểm trực tiếp trên mạng vận hành và qua gateway. Đề xuất `GET /health/live` trả 200
@@ -137,6 +150,22 @@ Giữ ngân sách nguyên tử trước khi gửi, quyết toán theo usage và 
 cho lần gọi chưa biết kết quả trong ngày. Tránh cộng phí cache hai lần.
 
 ## Job dọn dữ liệu và quan sát
+
+U03 đã có job và metric tối thiểu. Job bắt đầu sau schema gate, poll 30 giây và dùng
+giờ DB UTC. Lease 60 giây, lô tối đa 100, tối đa 100 lô mỗi pha/lượt chạy. Job thành
+công đặt mốc chạy kế tiếp theo interval (mặc định một giờ); lỗi/mất lease rollback
+lô và worker khác có thể giành lại sau hết lease. Shutdown đợi lô hiện tại rồi đóng
+DB/Eureka. Quota hôm nay không bị xóa theo hội thoại. Usage ngày cũ chỉ dọn khi không
+còn turn running; nếu còn backlog thì chỉ số vẫn báo số tồn.
+
+`GET /metrics` trực tiếp trên cổng Python không đi qua gateway. U03 xuất tên cố định:
+`chatbot_accepted_total`, `chatbot_limit_rejections_total`,
+`chatbot_input_tokens_total`, `chatbot_output_tokens_total`,
+`chatbot_usage_unknown_total`, `chatbot_turns_recovered_total`,
+`chatbot_cleanup_deleted_total`, `chatbot_cleanup_errors_total`,
+`chatbot_expired_backlog`, `chatbot_cleanup_last_success_timestamp_seconds`.
+Không có nhãn định danh; counter theo process. Metric theo provider/tool, histogram
+và tích hợp dashboard ở các gạch đầu dòng sau vẫn là kế hoạch từ U04/U06.
 
 - Dùng giờ DB UTC, quét mỗi giờ với lease có thời hạn, mỗi lô tối đa 100 hội thoại đã
   đủ 30 ngày từ hoạt động cuối. Chạy giao dịch ngắn, kiểm lại hạn trước xóa. Không đọc

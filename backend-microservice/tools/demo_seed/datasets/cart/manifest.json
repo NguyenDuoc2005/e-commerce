@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "service": "cart",
+  "database": "ecommerce_cart",
+  "verify_sql": ["tools/demo_seed/datasets/cart/verify.sql"],
+  "source": "tools/demo_seed/seed-demo-data.sql",
+  "scoped_source": true,
+  "depends_on": [
+    "catalog",
+    "user"
+  ],
+  "checks": [
+    {
+      "table": "cart",
+      "min": 2
+    },
+    {
+      "table": "cart_detail",
+      "min": 3
+    }
+  ]
+}

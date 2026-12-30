@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "service": "auth",
+  "database": "ecommerce_auth",
+  "depends_on": [
+    "user"
+  ],
+  "note": "Stateless JWT, user credentials are seeded by user-service."
+}

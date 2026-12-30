@@ -91,7 +91,7 @@ Invoke-RestMethod http://localhost:8084/connectors/products-elasticsearch-sink/s
 
 ```powershell
 cd "C:\My Project\e-commerce"
-powershell -ExecutionPolicy Bypass -File backend-microservice\run-all.ps1 -DbPort 3307
+powershell -ExecutionPolicy Bypass -File backend-microservice\tools\local\run-all.ps1 -DbPort 3307
 ```
 
 2. Tao/sua product aggregate qua Seller/Admin API. `catalog-service` ghi product/attribute/variant va `outbox` trong cung transaction.

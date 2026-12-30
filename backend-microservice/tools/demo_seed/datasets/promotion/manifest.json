@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "service": "promotion",
+  "database": "ecommerce_promotion",
+  "source": "tools/demo_seed/seed-demo-data.sql",
+  "scoped_source": true,
+  "depends_on": [
+    "catalog"
+  ],
+  "checks": [
+    {
+      "table": "voucher",
+      "min": 4
+    },
+    {
+      "table": "promotion_campaign",
+      "min": 4
+    }
+  ]
+}

@@ -63,8 +63,8 @@ Dùng [lệnh theo phạm vi](commands.md) và đọc assertion trước khi k�
 - [Kiến trúc cũ](../../ARCHITECTURE.md) và [báo cáo hệ thống](../../HE_THONG_HIEN_TAI_MARKETPLACE.md)
   có giá trị lịch sử. Dùng settings và source để xác định module, đặc biệt seller và payout.
 - Đối chiếu [README frontend](../../FE/README.md) với package.json trước khi chạy lint hay type-check.
-  [README backend](../../backend-microservice/README.md) còn đường dẫn `BE/`. Xem
-  [runner](../../backend-microservice/start-backend.ps1) và [Compose](../../backend-microservice/docker-compose.yml)
+  Xem [README backend](../../backend-microservice/README.md),
+  [runner](../../backend-microservice/tools/local/start-backend.ps1) và [Compose](../../backend-microservice/docker-compose.yml)
   để xác định service và cổng local. Đọc [hướng dẫn migration catalog](../../backend-microservice/catalog-service/src/main/resources/db/migration/manual/README.md)
   trước khi lập kế hoạch đổi schema.
 - Chưa thấy cấu hình CI trong repo, quy ước MapStruct, Testcontainers hay plugin Checkstyle,

@@ -1,7 +1,9 @@
-# chatbot-service · U02
+# chatbot-service · U03
 
 U01 đã được duyệt và commit riêng tại `5d9975d`. U02 lưu lịch sử thật trong MySQL
-`ecommerce_chatbot`, có migration 001, kiểm owner, phân trang và xóa. Fixture U01 đã gỡ.
+`ecommerce_chatbot`, có migration 001, kiểm owner, phân trang và xóa. U02 đã duyệt và
+commit riêng tại `b330674`. U03 thêm migration 002, quota, lease, token ledger, job dọn
+và metric; chưa bật LLM, tool, UI hoặc SSE. Fixture U01 đã gỡ.
 Nếu còn đặt `CHATBOT_U01_FIXTURE_ENABLED=true` thì startup từ chối để tránh chạy nhầm.
 
 ## Cài dependency và kiểm thử offline
@@ -11,7 +13,7 @@ Dùng Python 3.10 trở lên. Từ thư mục `backend-microservice/chatbot-serv
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest -q -m "boundary or history"
+.\.venv\Scripts\python.exe -B -m pytest -q -m "(boundary or history or limits) and not integration and not live"
 ```
 
 Bộ test offline dùng SQLite trong bộ nhớ với foreign key bật và cùng migration Alembic.
@@ -47,8 +49,11 @@ $env:CHATBOT_DB_PASSWORD = [Net.NetworkCredential]::new('', $dbSecret).Password
 .\.venv\Scripts\python.exe -B -m alembic current
 ```
 
-Chạy migration tường minh một lần trước khi start. Chạy lại khi đã ở `001` không đổi
+Chạy migration tường minh một lần trước khi start. Chạy lại khi đã ở `002` không đổi
 dữ liệu. Service và runner chỉ kiểm schema, không tự tạo bảng khi nhận request.
+Nâng từ 001 giữ lịch sử và cộng lại số turn U02 theo buyer/ngày UTC+7, tránh đặt lại
+suất đã dùng. Cần dừng bản chatbot cũ trước migration; không chạy U02 và U03 cùng DB
+trong lúc nâng. Bản cũ chỉ nhận schema 001 nên không dùng nó sau khi đã nâng 002.
 Downgrade xóa dữ liệu đã bị khóa. Khi cần quay lui, dùng bản chạy tương thích schema
 và snapshot đã duyệt. Không reset DB hoặc xóa volume.
 
@@ -67,7 +72,7 @@ Remove-Item Env:CHATBOT_U01_FIXTURE_ENABLED -ErrorAction SilentlyContinue
 
 Chạy riêng Python theo cách trên nếu Eureka đã hoạt động. Gateway cần
 `CHATBOT_ENABLED=true` và cùng gateway token. Nếu khởi động stack từ đầu, từ gốc repo
-dùng `backend-microservice/run-all.ps1 -DbPort 3307 -WithNotification -WithChatbot`.
+dùng `backend-microservice/tools/local/run-all.ps1 -DbPort 3307 -WithNotification -WithChatbot`.
 Runner truyền riêng các biến DB chatbot, không lấy thông tin DB Java để cấp cho Python.
 Nếu dùng `start-backend.ps1`, lưu ý script vốn có bước dừng stack cũ và chuẩn bị hạ tầng.
 
@@ -93,10 +98,47 @@ Tạo trả 201. Tin nhắn trả 200, lịch sử có tin đã lọc và thông
 Cursor bị sửa trả 422, cursor dùng sang owner hoặc hội thoại khác trả 404.
 SSE trả 406 vì thuộc đợt sau. Không đưa token gateway vào request của buyer.
 
-**Giới hạn U02.** LLM chưa bật. Phản hồi thực tế là “Tin nhắn đã được lưu. Tính năng trả
-lời tự động chưa được bật.”, `outcome=unavailable`, `remainingToday=null`.
+**Giới hạn U03.** LLM chưa bật. Phản hồi thực tế là “Tin nhắn đã được lưu. Tính năng trả
+lời tự động chưa được bật.”, `outcome=unavailable`. Tin mới có `remainingToday` nguyên
+không âm; replay giữ nguyên kết quả đã commit (turn cũ U02 có thể vẫn null).
 Phản hồi giả chỉ được inject trong test, không có biến môi trường bật model giả.
-Chưa có quota, job dọn, tool hoặc framework agent.
+
+## Hạn mức và job U03
+
+Mặc định 20 tin mới được chấp nhận/buyer/ngày trên mọi hội thoại, ngày theo UTC+7
+(`Asia/Ho_Chi_Minh`). Tin thứ 21 trả 429, `DAILY_LIMIT_REACHED` và header `Retry-After`
+là số giây đến đầu ngày sau. Quota dùng cùng transaction với turn/tin đã lọc. Lỗi trước
+commit không trừ; lỗi sau commit vẫn tính. Đọc, xóa và replay không tính thêm; xóa hội
+thoại không reset quota. Cùng khóa khác nội dung, đang chạy hoặc đã lỗi trả 409.
+
+Các biến tùy chọn, runner truyền riêng cho Python:
+
+```powershell
+$env:CHATBOT_DAILY_MESSAGES = '20'
+$env:CHATBOT_TURN_LEASE_SECONDS = '60'
+$env:CHATBOT_CLEANUP_INTERVAL_SECONDS = '3600'
+```
+
+Chỉ nhận số nguyên dương; mức tối đa tương ứng 1000000/3600/86400. Quota đã dùng giữ
+nguyên khi đổi cấu hình. DB/quota không truy cập được trả 503, không tiếp nhận tin để
+bỏ qua kiểm hạn mức. Giờ production lấy từ DB, không dùng giờ riêng của từng worker.
+
+Lease turn mặc định 60 giây. Lượt mất lease bị từ chối hoàn tất/gia hạn; yêu cầu mới
+hoặc job thu hồi turn cũ thành failed, không tự gửi lại câu hỏi. Token ledger nội bộ
+giữ chỗ một lần theo turn (tối đa 52224 token), quyết toán tổng input/output đúng một
+lần; usage thiếu giữ dự trù đến hết ngày. U03 chưa gọi hãng nên tin thông báo dịch vụ
+không phát sinh token hãng. Chưa có trần chi phí theo tiền hoặc vòng tool U04.
+
+Job bắt đầu sau schema gate, poll 30 giây, giành lease 60 giây và chạy dọn mỗi giờ mặc
+định. Mỗi lô tối đa 100, mỗi pha tối đa 100 lô/lượt chạy. Job thu hồi turn quá lease,
+xóa hội thoại quá hạn cùng message/turn, kiểm lại hạn và holder trước/sau xóa; lỗi
+rollback lô. Dừng service chờ lô đang xử lý rồi ngừng poll. Usage ngày hiện tại được
+giữ; usage ngày cũ chỉ dọn khi không còn turn running cần quyết toán.
+
+`GET /metrics` trực tiếp ở cổng Python xuất counter quota/tokens/unknown/recovery/
+cleanup và gauge backlog/lần thành công gần nhất. Tên metric cố định, không có nhãn
+buyer, conversation hoặc request; không trả nội dung chat/SQL/credential. Gateway không
+công khai route metrics. Counter theo process, bảng usage là dữ liệu quota bền vững.
 
 ## Lọc dữ liệu và hết hạn
 
@@ -111,7 +153,7 @@ Khi ghép ngữ cảnh, quét lại và từ chối chuỗi nhạy cảm nối q
 
 Hết hạn đúng 30 × 24 giờ từ tin buyer mới nhất được chấp nhận. Đọc và replay không
 gia hạn. Từ đúng mốc hết hạn, không đọc, ghi hoặc xóa được qua API. Bản ghi hết hạn
-vẫn nằm trong DB đến khi U03 bổ sung job dọn. Xóa chủ động xóa cascade tin và lượt.
+được job U03 dọn vật lý theo lô. Xóa chủ động xóa cascade tin và lượt.
 Phản hồi đang chờ kiểm lại owner, version và hạn trước khi ghi, không tái tạo hội thoại
 đã xóa.
 
@@ -126,13 +168,15 @@ Cần Docker với image `mysql:8.4`, JDK 17 và hai JAR đã build. Từ `backe
 Từ thư mục chatbot, sau khi đặt `JAVA_HOME` đúng JDK 17
 
 ```powershell
-.\.venv\Scripts\python.exe -B -u tests/integration_u02.py
+.\.venv\Scripts\python.exe -B -u tests/integration_u03.py
 ```
 
 Bài thử tạo container MySQL mang nhãn riêng, DB `ecommerce_chatbot`, user chỉ trong DB,
 credential ngẫu nhiên qua environment và cổng loopback tạm. Nó không kết nối MySQL
 3307 hoặc DB của service khác. Kiểm migration chạy lại, transaction, hai writer,
 owner phân biệt hoa thường, cascade, hết hạn và luồng gateway/Eureka/Python thật.
+U03 kiểm nâng 001 → 002, hai worker tranh suất 20, token ledger không nhân đôi,
+lease takeover, cleanup rollback, HTTP 429/Retry-After/replay qua gateway và metric.
 Kết thúc kiểm nhãn container trước khi dừng đúng container test. Cần quyền đọc CIM
 trên Windows cho phần kiểm start/stop runner.
 
@@ -142,14 +186,14 @@ Chạy trong terminal thì Ctrl+C. Với tiến trình do runner quản lý, t�
 chỉ dừng chatbot
 
 ```powershell
-. .\backend-microservice\chatbot-runner.ps1
+. .\backend-microservice\tools\local\chatbot-runner.ps1
 Stop-ChatbotU01Process
 ```
 
-Tên helper giữ tương thích U01, nay dùng cho U02. `stop-all.ps1` gọi helper này trước
+Tên helper giữ tương thích U01, nay dùng cho U03. `stop-all.ps1` gọi helper này trước
 khi dừng Java. Nó kiểm PID, thời điểm tạo, đường dẫn và stop file. Sai owner thì giữ
 metadata và báo lỗi, không dừng Python khác. Health `/health/ready` kiểm Eureka và
-migration 001, `/health/live` chỉ kiểm tiến trình.
+migration 002, `/health/live` chỉ kiểm tiến trình. Job không chạy nếu schema chưa đạt.
 
 Để tắt tính năng, dừng service và tắt route gateway. Giữ DB, không downgrade phá dữ
 liệu. Không bật lại fixture U01 như một cách rollback lịch sử. Có hai cảnh báo

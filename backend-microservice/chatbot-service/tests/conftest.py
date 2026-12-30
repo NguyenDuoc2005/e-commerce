@@ -10,7 +10,7 @@ from alembic import command
 from alembic.config import Config
 
 
-def migrated_engine():
+def migrated_engine(revision="head"):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False},
                            poolclass=StaticPool, hide_parameters=True)
     @event.listens_for(engine, "connect")
@@ -19,7 +19,7 @@ def migrated_engine():
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     with engine.begin() as connection:
         config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+        command.upgrade(config, revision)
     return engine
 
 

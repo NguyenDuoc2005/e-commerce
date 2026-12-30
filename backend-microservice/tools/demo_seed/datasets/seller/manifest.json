@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "service": "seller",
+  "database": "ecommerce_seller",
+  "source": "tools/demo_seed/seed-demo-data.sql",
+  "scoped_source": true,
+  "depends_on": [
+    "user"
+  ],
+  "natural_keys": {
+    "seller_status_history": [
+      "seller_id",
+      "to_status",
+      "changed_by_user_id",
+      "created_at"
+    ],
+    "shop_follow": [
+      "seller_id",
+      "customer_id"
+    ]
+  },
+  "checks": [
+    {
+      "table": "seller",
+      "min": 3
+    },
+    {
+      "table": "platform_banner",
+      "min": 2
+    },
+    {
+      "table": "danh_gia",
+      "min": 4
+    }
+  ]
+}

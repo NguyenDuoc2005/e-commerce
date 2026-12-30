@@ -54,7 +54,7 @@ class EurekaClient:
                 "name": "MyOwn",
             },
             "leaseInfo": {"renewalIntervalInSecs": 30, "durationInSecs": 90},
-            "metadata": {"unit": "U02"},
+            "metadata": {"unit": "U03"},
         }}
 
     async def register(self):

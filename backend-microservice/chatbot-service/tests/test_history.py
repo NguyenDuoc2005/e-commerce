@@ -99,7 +99,7 @@ def test_real_persistence_safe_reply_and_cascade_delete(store):
         response = send(client, identifier, "Tra HD1006. SĐT mình là 0901234567.")
         assert response.status_code == 200
         assert response.json()["data"]["outcome"] == "unavailable"
-        assert response.json()["data"]["remainingToday"] is None
+        assert response.json()["data"]["remainingToday"] == 19
         assert "chưa được bật" in response.json()["data"]["message"]["text"]
         assert "X-Chatbot-Fixture" not in response.headers
         assert client.delete(PREFIX + f"/conversations/{identifier}", headers=AUTH).status_code == 204
@@ -231,13 +231,14 @@ def test_secrets_absent_from_rows_logs_output_and_context(store, caplog):
     assert "0901234567" not in service_logs and "private-sentinel" not in service_logs and TOKEN not in service_logs
 
 
-def test_migration_idempotent_no_quota_tables_and_schema_gate(store):
+def test_migration_idempotent_and_schema_gate(store):
     from pathlib import Path
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     with store.engine.begin() as connection:
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
-    assert set(inspect(store.engine).get_table_names()) == {"alembic_version", "conversation", "turn", "message"}
+    assert set(inspect(store.engine).get_table_names()) == {
+        "alembic_version", "conversation", "turn", "message", "daily_usage", "job_lease"}
     check_schema(store.engine)
     with store.engine.begin() as connection:
         connection.execute(text("UPDATE alembic_version SET version_num='wrong'"))

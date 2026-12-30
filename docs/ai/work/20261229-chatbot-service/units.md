@@ -4,7 +4,8 @@
 
 U01 đã được chủ dự án tự thử và duyệt, trạng thái `DONE` trong [hồ sơ](work.md#construction-u01).
 U02 đã được chủ dự án tự thử và duyệt kết quả, xem [hồ sơ U02](work.md#construction-u02).
-Các unit từ U03 trở đi vẫn là kế hoạch. Marker `boundary`, `history` và cờ
+U03 đã triển khai và kiểm chứng, chờ duyệt kết quả tại [hồ sơ U03](work.md#construction-u03).
+Các unit từ U04 trở đi vẫn là kế hoạch. Marker `boundary`, `history`, `limits` và cờ
 `-WithChatbot` đã có. Mỗi unit phải kiểm được bằng dữ liệu giả hoặc hạ tầng test riêng.
 Không cần tài khoản LLM trả phí để nghiệm thu CI.
 
@@ -26,7 +27,7 @@ thật là kiểm tra riêng, không chạy tự động cùng lệnh offline.
 | **U06A · API gọn tại order-service** sau U06, bắt buộc trước U07 | Hai GET [theo mã và gần nhất](design.md#đơn-của-chính-buyer), kiểm owner ngay trong truy vấn, giới hạn 5 đơn gốc và trả DTO đúng năm trường. Giữ API cũ. | Từ `backend-microservice/` chạy `.\gradlew.bat :order-service:test --no-daemon --offline --max-workers=1`. T02, T07 phía order, kiểm riêng truy vấn trên DB thử và route qua gateway. | Chặn U07 nếu chưa đạt. Tắt hai tool trước khi quay lui API mới. |
 | **U06B · Adapter OpenAI** sau U06 | Khóa SDK OpenAI, dùng lại interface U04. Chọn model tường minh, tắt gọi song song. | `python -m pytest -q -m adapters`. T06 trên cả hai SDK với transport giả, T09 và bộ ca đã mở. Nếu đã có U07 hoặc U08, chạy lại cả T07 hoặc T08 tương ứng. | Giữ Claude mặc định. Không tự gửi lại sang hãng khác. |
 | **U06C · Trần chi phí theo tiền** sau U06 | Migration 003, bảng giá có phiên bản, giữ và quyết toán tiền nguyên tử theo buyer/ngày. Giữ giới hạn tin, token và vòng. | `python -m pytest -q -m limits`. T05 phần tiền với giá giả, hai worker, retry, thiếu usage và thiếu giá. Kiểm nâng từ 002 trên DB thử. | Nếu bật trần mà không tính được tiền, dừng gọi hãng. Giữ bộ đếm khi quay lui. |
-| **U07 · Đơn chỉ đọc** sau U06A | Hai tool chỉ gọi API gọn qua gateway bằng Bearer buyer, kiểm schema và lọc lại trước model. | `python -m pytest -q -m orders`. T02, T07 phía chatbot và T09 với fixture chung U06A, buyer khác, sáu đơn, nhiều shop và lỗi quá dung lượng. | Nếu sai quyền hoặc lộ trường thứ sáu, ngừng cả hai tool. Không chuyển sang `/grouped`. |
+| **U07 · Đơn chỉ đọc** sau U06A | Hai too<br/>l chỉ gọi API gọn qua gateway bằng Bearer buyer, kiểm schema và lọc lại trước model. | `python -m pytest -q -m orders`. T02, T07 phía chatbot và T09 với fixture chung U06A, buyer khác, sáu đơn, nhiều shop và lỗi quá dung lượng. | Nếu sai quyền hoặc lộ trường thứ sáu, ngừng cả hai tool. Không chuyển sang `/grouped`. |
 | **U08 · SSE** sau U06, ghép U07 để nghiệm thu đợt 2 | POST với content negotiation, client Vue đọc stream, hủy khi mất quyền, không gửi raw delta. | `python -m pytest -q -m streaming`. T08 và T10 qua gateway, ngắt trước/sau commit, xóa trong luồng. Chạy lại test JSON và FE. | Ngừng chào SSE, giữ JSON. Không tự gửi lại POST đã nhận. |
 | **U09 · Chính sách** sau U08 và duyệt nguồn | Thêm truy xuất theo phiên bản, quyền xem, dẫn nguồn và đánh giá độ đúng. | `python -m pytest -q -m policy`. T11 và T09 với nguồn giả. Nguồn thật cần chủ tài liệu duyệt trước khi mở. | Tắt tool và cách ly phiên bản có vấn đề, giữ nguyên lịch sử đã lọc. |
 

@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $service = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $backend = Split-Path $service -Parent
-. (Join-Path $backend 'chatbot-runner.ps1')
+. (Join-Path $backend 'tools\local\chatbot-runner.ps1')
 
 # Test state is isolated from the real runner's logs and existing processes.
 function Get-ChatbotU01Paths {

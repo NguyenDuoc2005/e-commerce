@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "service": "payout",
+  "database": "ecommerce_payout",
+  "source": "tools/demo_seed/seed-demo-data.sql",
+  "scoped_source": true,
+  "depends_on": [
+    "order"
+  ],
+  "defaults": {
+    "seller_receivable": {
+      "released_amount": 0
+    }
+  },
+  "schema_patches": [
+    {
+      "table": "seller_receivable",
+      "column": "released_amount",
+      "definition": "DOUBLE NOT NULL DEFAULT 0",
+      "source": "payout-service/src/main/resources/db/migration/manual/m11_payout_lifecycle_up.sql"
+    }
+  ],
+  "checks": [
+    {
+      "table": "seller_wallet",
+      "min": 2
+    },
+    {
+      "table": "seller_receivable",
+      "min": 4
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "service": "chatbot",
+  "database": "ecommerce_chatbot",
+  "verify_sql": ["tools/demo_seed/datasets/chatbot/verify.sql"],
+  "records": "tools/demo_seed/datasets/chatbot/history.json",
+  "migration": {
+    "python": "chatbot-service/.venv/Scripts/python.exe",
+    "directory": "chatbot-service",
+    "revision": "002"
+  },
+  "depends_on": [
+    "user",
+    "catalog",
+    "order"
+  ],
+  "checks": [
+    {
+      "table": "conversation",
+      "min": 4
+    },
+    {
+      "table": "turn",
+      "min": 8
+    },
+    {
+      "table": "message",
+      "min": 16
+    }
+  ]
+}

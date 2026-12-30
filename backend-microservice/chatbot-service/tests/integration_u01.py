@@ -1,7 +1,7 @@
 """Explicit local integration with real Eureka, Gateway and Python on isolated ports.
 
 Run with the venv Python after building discovery-server and api-gateway bootJar.
-Uses only generated test credentials, no DB, existing stack, LLM or business data.
+Uses generated credentials and an explicitly supplied test DB, no existing stack or LLM.
 """
 
 import base64
@@ -59,7 +59,7 @@ def token(key, *, role="USERS", kind="ACCESS", expired=False, owner="buyer-a"):
     return (message + b"." + signature).decode()
 
 
-def main():
+def main(*, limits=False):
     processes = []
     handles = []
     discovery_port, gateway_port, chatbot_port = port(), port(), port()
@@ -145,9 +145,10 @@ def main():
                 identifier = created.json()["data"]["id"]
                 messages_url = url + "/" + identifier + "/messages"
                 from uuid import uuid4
+                append_key = str(uuid4())
+                append_text = "Đôi đó màu trắng cỡ 41 không? SĐT mình là 0901234567."
                 appended = client.post(messages_url,
-                    headers={**headers, "Idempotency-Key": str(uuid4())},
-                    json={"text": "Đôi đó màu trắng cỡ 41 không? SĐT mình là 0901234567."})
+                    headers={**headers, "Idempotency-Key": append_key}, json={"text": append_text})
                 require(appended.status_code == 200, "Gateway filtered message write failed")
                 stored = client.get(messages_url, headers=headers)
                 require(stored.status_code == 200 and "0901234567" not in stored.text,
@@ -160,10 +161,36 @@ def main():
                     json={"text": "Cỡ 42"}).status_code == 404, "Cross-owner write succeeded")
                 require(client.delete(url + "/" + identifier, headers=other).status_code == 404,
                         "Cross-owner delete succeeded")
+                if limits:
+                    require(appended.json()["data"]["remainingToday"] == 19, "First quota response incorrect")
+                    for remaining in range(18, -1, -1):
+                        accepted = client.post(messages_url,
+                            headers={**headers, "Idempotency-Key": str(uuid4())}, json={"text": "Cỡ 42"})
+                        require(accepted.status_code == 200 and accepted.json()["data"]["remainingToday"] == remaining,
+                                "U03 quota did not preserve accepted count through gateway")
+                    denied = client.post(messages_url,
+                        headers={**headers, "Idempotency-Key": str(uuid4())}, json={"text": "Cỡ 42"})
+                    require(denied.status_code == 429 and int(denied.headers["Retry-After"]) > 0,
+                            "U03 21st message did not return 429/Retry-After")
+                    replay = client.post(messages_url,
+                        headers={**headers, "Idempotency-Key": append_key}, json={"text": append_text})
+                    require(replay.json() == appended.json(), "U03 quota replay changed committed result")
+                    metric = client.get(f"http://127.0.0.1:{chatbot_port}/metrics")
+                    require(metric.status_code == 200 and "chatbot_accepted_total 20" in metric.text,
+                            "U03 metrics unavailable or count incorrect")
+                    require("buyer-a" not in metric.text and append_key not in metric.text,
+                            "U03 metrics exposed an identity")
+                    print("PASS U03 real Gateway quota 20/21, Retry-After, replay and private metrics")
                 require(client.delete(url + "/" + identifier, headers=headers).status_code == 204,
                         "Gateway history delete failed")
                 require(client.get(messages_url, headers=headers).status_code == 404,
                         "Deleted history remained readable")
+                if limits:
+                    after_delete = client.post(url, headers=headers, json={}).json()["data"]["id"]
+                    denied = client.post(url + "/" + after_delete + "/messages",
+                        headers={**headers, "Idempotency-Key": str(uuid4())}, json={"text": "Cỡ 42"})
+                    require(denied.status_code == 429, "Deleting a conversation reset the U03 quota")
+                    client.delete(url + "/" + after_delete, headers=headers)
                 print("PASS U02 real Gateway -> Python -> MySQL create, redaction, owner checks and delete")
                 # Wait for the actual periodic heartbeat, not a manual renew invocation.
                 renewed = wait_for(client, discovery_url + "/apps/CHATBOT-SERVICE/" + instance_id,

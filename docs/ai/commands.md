@@ -74,8 +74,31 @@ npm run dev -- --host 127.0.0.1
 
 ## Khi cần chạy hệ thống thật
 
+Điểm vào local là [dev.ps1](../../backend-microservice/dev.ps1), triển khai trong
+[tools](../../backend-microservice/tools/README.md). `e2e` mặc định liệt kê;
+`e2e -Flow smoke` chỉ kiểm tra đọc. Các flow nghiệp vụ/full ghi dữ liệu và cần được giao rõ.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File backend-microservice/dev.ps1 test -Suite tooling
+powershell -ExecutionPolicy Bypass -File backend-microservice/dev.ps1 status
+powershell -ExecutionPolicy Bypass -File backend-microservice/dev.ps1 e2e -Flow smoke
+```
+
+Công cụ dữ liệu demo theo service có [hướng dẫn và giới hạn](../../backend-microservice/tools/demo_seed/README.md).
+Chỉ chạy apply/up khi đã được giao nạp dữ liệu hoặc chạy stack. Từ thư mục gốc:
+
+```powershell
+python -B -m unittest discover -s backend-microservice/tools/demo_seed/tests -p test_seed.py
+python -B backend-microservice/tools/demo_seed/tests/integration_mysql.py
+powershell -ExecutionPolicy Bypass -File backend-microservice/dev.ps1 seed -Task plan
+powershell -ExecutionPolicy Bypass -File backend-microservice/dev.ps1 up -SkipBuild
+```
+
+Integration tạo và dừng MySQL test riêng. `plan` chỉ đọc; `up` backup, bổ sung data,
+chuẩn bị schema và restart các tiến trình repo. Không dùng reset script để thêm service.
+
 Đọc [RUN_PROJECT_LOCAL.md](../../RUN_PROJECT_LOCAL.md), [Compose](../../backend-microservice/docker-compose.yml),
-[runner](../../backend-microservice/start-backend.ps1) và [run-all](../../backend-microservice/run-all.ps1).
+[runner](../../backend-microservice/tools/local/start-backend.ps1) và [run-all](../../backend-microservice/tools/local/run-all.ps1).
 Xác định dịch vụ, DB, cấu hình và dữ liệu dùng một lần trước khi khởi động. Đối chiếu
 `startLocalBackend` trong Gradle với runner. Không chạy toàn stack để thay thế một test đơn vị.
 Không tự reset, seed, xóa volume, đăng ký connector, đổi alias, replay, gọi cổng thanh toán

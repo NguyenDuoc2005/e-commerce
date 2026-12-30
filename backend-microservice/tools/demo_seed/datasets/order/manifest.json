@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "service": "order",
+  "database": "ecommerce_order",
+  "verify_sql": ["tools/demo_seed/datasets/order/verify.sql"],
+  "source": "tools/demo_seed/seed-demo-data.sql",
+  "scoped_source": true,
+  "depends_on": [
+    "catalog",
+    "user",
+    "promotion"
+  ],
+  "natural_keys": {
+    "order_status_history": [
+      "order_id",
+      "status",
+      "payment_time",
+      "note"
+    ],
+    "payment_history": [
+      "order_id",
+      "transaction_code",
+      "transaction_type",
+      "amount",
+      "payment_time"
+    ],
+    "dispute_message": [
+      "dispute_id",
+      "sender_type",
+      "sender_id",
+      "message",
+      "created_at"
+    ]
+  },
+  "checks": [
+    {
+      "table": "orders",
+      "min": 4
+    },
+    {
+      "table": "order_seller",
+      "min": 6
+    },
+    {
+      "table": "dispute",
+      "min": 4
+    }
+  ]
+}

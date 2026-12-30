@@ -1,4 +1,4 @@
-"""U02 owner-scoped filtered history. No model or tool calls."""
+"""U03 owner-scoped history, quota and leased maintenance. No model or tool calls."""
 
 from contextlib import asynccontextmanager
 import hmac
@@ -18,6 +18,7 @@ from .discovery import EurekaClient
 from .database import open_database
 from .history import HistoryError, HistoryStore
 from .privacy import redact, UnsafeText
+from .maintenance import Maintenance
 
 logger = logging.getLogger("chatbot.requests")
 PREFIX = "/api/v1/buyer/chatbot"
@@ -30,11 +31,16 @@ def failure(request, status, code):
     )
 
 
-def create_app(settings=None, *, discovery=None, history=None, responder=None):
+def create_app(settings=None, *, discovery=None, history=None, responder=None, maintenance=None):
     settings = settings or Settings.from_env()
     discovery = discovery or EurekaClient(settings)
     owns_engine = history is None
-    history = history or HistoryStore(open_database(), settings.gateway_token)
+    history = history or HistoryStore(open_database(), settings.gateway_token,
+        daily_limit=settings.daily_limit, turn_lease_ms=settings.turn_lease_seconds * 1000)
+    # Injected stores keep offline tests deterministic. Production always starts the
+    # worker after the schema gate and stops it before disposing database resources.
+    maintenance = maintenance or (Maintenance(history, interval_seconds=settings.cleanup_interval_seconds)
+                                  if owns_engine else None)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -45,19 +51,33 @@ def create_app(settings=None, *, discovery=None, history=None, responder=None):
                 from .config import ConfigurationError
                 raise ConfigurationError("Chatbot database or migration is unavailable") from None
             await discovery.start()
+            if maintenance is not None:
+                await maintenance.start()
             yield
         finally:
-            await discovery.close()
-            if owns_engine:
-                history.engine.dispose()
+            try:
+                if maintenance is not None:
+                    await maintenance.close()
+            finally:
+                try:
+                    await discovery.close()
+                finally:
+                    if owns_engine:
+                        history.engine.dispose()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.discovery = discovery
     app.state.history = history
+    app.state.maintenance = maintenance
 
     @app.exception_handler(HistoryError)
     async def history_failure(request, error):
-        return failure(request, error.status, error.code)
+        response = failure(request, error.status, error.code)
+        if error.status == 429:
+            history.metrics.add("chatbot_limit_rejections_total")
+            if error.retry_after is not None:
+                response.headers["Retry-After"] = str(error.retry_after)
+        return response
 
     @app.exception_handler(UnsafeText)
     async def unsafe_text(request, error):
@@ -97,7 +117,7 @@ def create_app(settings=None, *, discovery=None, history=None, responder=None):
 
     @app.get("/health/live")
     async def live():
-        return {"status": "UP", "unit": "U02"}
+        return {"status": "UP", "unit": "U03"}
 
     @app.get("/health/ready")
     def ready():
@@ -105,8 +125,12 @@ def create_app(settings=None, *, discovery=None, history=None, responder=None):
             healthy = discovery.ready and history.ready()
         except (SQLAlchemyError, ValueError):
             healthy = False
-        return JSONResponse({"status": "UP" if healthy else "DOWN", "unit": "U02"},
+        return JSONResponse({"status": "UP" if healthy else "DOWN", "unit": "U03"},
                             status_code=200 if healthy else 503)
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics():
+        return Response(history.metrics.render(), media_type="text/plain; version=0.0.4")
 
     def check_available():
         if not discovery.ready:

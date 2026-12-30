@@ -5,7 +5,9 @@
 **Phân biệt bằng chứng.** U01 có test `boundary` và gateway. U02 bổ sung test `history`
 với cùng migration 001 trên SQLite, cùng bài tích hợp MySQL/Eureka/gateway/Python
 trên môi trường thử riêng, xem [hồ sơ U02](work.md#construction-u02).
-Các nhóm test từ U03 trở đi vẫn là kế hoạch [Construction](units.md).
+U03 bổ sung marker `limits`, migration 002, quota/token/lease/cleanup với clock giả
+và bài `tests/integration_u03.py` trên MySQL/gateway/Eureka riêng; bằng chứng tại
+[hồ sơ U03](work.md#construction-u03). Các nhóm từ U04 trở đi vẫn là kế hoạch [Construction](units.md).
 
 ## Cách dựng phép thử
 

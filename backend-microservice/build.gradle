@@ -32,7 +32,7 @@ tasks.register('startLocalBackend', Exec) {
     dependsOn localBackendModules.collect { ":${it}:bootJar" }
     workingDir rootDir.parentFile
     commandLine 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass',
-            '-File', file('start-backend.ps1').absolutePath, '-SkipBuild'
+            '-File', file('tools/local/start-backend.ps1').absolutePath, '-SkipBuild'
 }
 
 tasks.register('stopLocalBackend', Exec) {
@@ -40,7 +40,7 @@ tasks.register('stopLocalBackend', Exec) {
     description = 'Stops all Java services started by the local backend runner.'
     workingDir rootDir.parentFile
     commandLine 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass',
-            '-File', file('stop-all.ps1').absolutePath
+            '-File', file('tools/local/stop-all.ps1').absolutePath
 }
 
 subprojects {

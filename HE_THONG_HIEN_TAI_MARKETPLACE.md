@@ -963,7 +963,7 @@ Trạng thái port/process sau một phiên có thể thay đổi vì script E2E
 Chạy stack khuyến nghị với MySQL Docker:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File backend-microservice\run-all.ps1 -DbPort 3307 -WithNotification
+powershell -ExecutionPolicy Bypass -File backend-microservice\tools\local\run-all.ps1 -DbPort 3307 -WithNotification
 ```
 
 `run-all.ps1` build lại boot jar, sinh mới gateway/internal credential cho phiên chạy, khởi động Eureka trước rồi các domain service và gateway. MySQL Docker map host `3307` vào container `3306`; nếu bỏ `-DbPort 3307`, script dùng mặc định `3306`.
@@ -971,7 +971,7 @@ powershell -ExecutionPolicy Bypass -File backend-microservice\run-all.ps1 -DbPor
 Dừng backend:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File backend-microservice\stop-all.ps1
+powershell -ExecutionPolicy Bypass -File backend-microservice\tools\local\stop-all.ps1
 ```
 
 Chạy FE:
@@ -981,13 +981,18 @@ cd FE
 npm run dev -- --host 127.0.0.1 --port 6688
 ```
 
-Script sau **DROP và tạo lại toàn bộ 8 database, mất dữ liệu không thể hoàn tác**:
+Ngày 30/12/2026 đã bỏ wrapper reset-and-run cũ. Điểm vào hiện tại bên dưới bổ sung
+dữ liệu và bật demo, **không DROP database**. Các kết quả E2E/reset ở phần trước là
+bằng chứng lịch sử, không chứng minh trạng thái của lần chạy mới:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File backend-microservice\reset-and-run-demo.ps1
+powershell -ExecutionPolicy Bypass -File backend-microservice\dev.ps1 up
 ```
 
-Bộ E2E hiện có trong `backend-microservice/e2e-*-flow.ps1`. Orchestrator `e2e-full-regression.ps1` nhận label `CLEAN1` hoặc `CLEAN2`, kiểm tra health/Eureka đầu-cuối, chạy các flow phụ thuộc theo thứ tự và chủ động stop/start một số service để kiểm tra degraded mode/compensation. Chỉ chạy full clean sau khi đã chấp nhận việc reset dữ liệu.
+Bộ E2E nằm trong `backend-microservice/tools/e2e/`, gọi qua `dev.ps1 e2e`.
+Orchestrator full nhận label `CLEAN1` hoặc `CLEAN2`, ghi dữ liệu thử và chủ động stop/start
+seller/cart để kiểm tra degraded mode/compensation. Không tự reset DB. Xem
+[hướng dẫn công cụ](backend-microservice/tools/README.md) để chọn smoke hay flow ghi dữ liệu.
 
 Catalog là ngoại lệ migration quan trọng:
 

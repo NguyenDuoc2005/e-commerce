@@ -220,7 +220,7 @@ def test_runner_missing_token_stops_before_any_other_work(script):
     environment.pop("SECURITY_GATEWAY_TOKEN", None)
     result = subprocess.run([
         "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-        str(SERVICE.parent / script), "-WithChatbot",
+        str(SERVICE.parent / "tools/local" / script), "-WithChatbot",
     ], env=environment, capture_output=True, text=True, timeout=15)
     assert result.returncode != 0
     assert "SECURITY_GATEWAY_TOKEN is required" in result.stderr

@@ -9,6 +9,7 @@ addopts = "--strict-markers"
 markers = [
     "boundary: U01 configuration, trust boundary and discovery",
     "history: U02 migrations, owner-scoped persistence and privacy",
+    "limits: U03 quotas, token counters, leases and cleanup",
     "integration: requires a running local service",
     "live: requires external providers",
 ]

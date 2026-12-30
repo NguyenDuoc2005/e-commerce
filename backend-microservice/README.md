@@ -1,8 +1,21 @@
 # Backend Microservice
 
-Spring Cloud microservice workspace for migrating the existing monolith in `../BE`.
+Marketplace backend: Java 17, Spring Boot, Eureka/Gateway, MySQL and the Python chatbot.
 
-Do not edit `../BE`. Move logic service by service and keep public API behavior compatible through `api-gateway`.
+## Local tools
+
+From repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File backend-microservice\dev.ps1 up -SkipBuild
+powershell -ExecutionPolicy Bypass -File backend-microservice\dev.ps1 status
+powershell -ExecutionPolicy Bypass -File backend-microservice\dev.ps1 e2e -Flow list
+```
+
+Omit `-SkipBuild` when Java source changed or JARs are missing. This adds demo data
+without resetting databases, starts all 12 services including chatbot and the frontend.
+See [tools guide](tools/README.md) for start/stop, seed, tests, E2E and the folder layout;
+see [seed guide](tools/demo_seed/README.md) to add a service or field.
 
 ## Modules
 
@@ -16,6 +29,9 @@ Do not edit `../BE`. Move logic service by service and keep public API behavior 
 - `order-service`: orders, invoice history, checkout and VNPay in version 1.
 - `cart-service`: shopping cart.
 - `notification-service`: async email/event handling.
+- `seller-service`: shops, reviews, buyer-seller chat and moderation.
+- `payout-service`: seller balances and receivables.
+- `chatbot-service`: FastAPI buyer conversation history; later AI units are separate.
 
 ## Migrated API surface
 
@@ -160,7 +176,7 @@ Elasticsearch, Prometheus and Grafana volumes. Omit `-v` when preserving data.
 From repository root:
 
 ```powershell
-BE\gradlew.bat -p backend-microservice clean build
+backend-microservice\gradlew.bat -p backend-microservice build
 ```
 
-Build was intentionally skipped on 2026-08-03 because it was too time-consuming for the current migration pass.
+Choose module tests and record actual results; see [repository commands](../docs/ai/commands.md).

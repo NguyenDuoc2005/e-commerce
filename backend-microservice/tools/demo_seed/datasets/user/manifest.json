@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "service": "user",
+  "database": "ecommerce_user",
+  "source": "tools/demo_seed/seed-demo-data.sql",
+  "scoped_source": true,
+  "depends_on": [],
+  "checks": [
+    {
+      "table": "customer",
+      "min": 3
+    },
+    {
+      "table": "staff",
+      "min": 2
+    }
+  ]
+}

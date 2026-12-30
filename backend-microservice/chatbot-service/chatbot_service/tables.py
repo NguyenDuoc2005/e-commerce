@@ -1,5 +1,5 @@
-from sqlalchemy import (BigInteger, Column, ForeignKey, ForeignKeyConstraint, Index,
-                        Integer, MetaData, String, Table, Text, UniqueConstraint)
+from sqlalchemy import (BigInteger, Boolean, Column, Date, ForeignKey, ForeignKeyConstraint,
+                        Index, Integer, MetaData, String, Table, Text, UniqueConstraint)
 from sqlalchemy.dialects.mysql import VARCHAR
 
 metadata = MetaData()
@@ -34,6 +34,12 @@ turn = Table(
     Column("completed_at", BigInteger),
     Column("outcome", string(16)),
     Column("remaining_today", Integer),
+    Column("usage_day", Date),
+    Column("reserved_tokens", BigInteger, nullable=False, server_default="0"),
+    Column("input_tokens", BigInteger, nullable=False, server_default="0"),
+    Column("output_tokens", BigInteger, nullable=False, server_default="0"),
+    Column("usage_known", Boolean),
+    Index("ix_turn_state_lease", "state", "lease_until", "conversation_id"),
     UniqueConstraint("conversation_id", "request_key", name="uq_turn_request"),
     UniqueConstraint("id", "conversation_id", name="uq_turn_conversation"),
     mysql_engine="InnoDB", mysql_charset="utf8mb4",
@@ -52,5 +58,24 @@ message = Table(
                          name="fk_message_turn", ondelete="CASCADE"),
     UniqueConstraint("conversation_id", "seq", name="uq_message_seq"),
     UniqueConstraint("turn_id", "role", name="uq_message_role"),
+    mysql_engine="InnoDB", mysql_charset="utf8mb4",
+)
+
+daily_usage = Table(
+    "daily_usage", metadata,
+    Column("owner_id", string(128), primary_key=True),
+    Column("usage_day", Date, primary_key=True),
+    Column("accepted", Integer, nullable=False, server_default="0"),
+    Column("reserved_tokens", BigInteger, nullable=False, server_default="0"),
+    Column("input_tokens", BigInteger, nullable=False, server_default="0"),
+    Column("output_tokens", BigInteger, nullable=False, server_default="0"),
+    mysql_engine="InnoDB", mysql_charset="utf8mb4",
+)
+
+job_lease = Table(
+    "job_lease", metadata,
+    Column("name", string(64), primary_key=True),
+    Column("holder", string(36), nullable=False),
+    Column("lease_until", BigInteger, nullable=False),
     mysql_engine="InnoDB", mysql_charset="utf8mb4",
 )

@@ -18,6 +18,9 @@ class Settings:
     host: str = "127.0.0.1"
     eureka_url: str = "http://127.0.0.1:8761/eureka"
     instance_uuid: str = field(default_factory=lambda: str(uuid4()))
+    daily_limit: int = 20
+    turn_lease_seconds: int = 60
+    cleanup_interval_seconds: int = 3600
 
     @classmethod
     def from_env(cls):
@@ -55,4 +58,13 @@ class Settings:
             instance_uuid = str(UUID(os.environ.get("CHATBOT_INSTANCE_ID", str(uuid4()))))
         except ValueError:
             raise ConfigurationError("CHATBOT_INSTANCE_ID must be a UUID") from None
-        return cls(token, port, host, url, instance_uuid)
+        limits = {}
+        for name, field_name, default, maximum in (
+                ("CHATBOT_DAILY_MESSAGES", "daily_limit", 20, 1000000),
+                ("CHATBOT_TURN_LEASE_SECONDS", "turn_lease_seconds", 60, 3600),
+                ("CHATBOT_CLEANUP_INTERVAL_SECONDS", "cleanup_interval_seconds", 3600, 86400)):
+            raw = os.environ.get(name, str(default))
+            if not raw.isascii() or not raw.isdigit() or len(raw) > 7 or not 1 <= int(raw) <= maximum:
+                raise ConfigurationError(name + " must be a positive integer within its supported range")
+            limits[field_name] = int(raw)
+        return cls(token, port, host, url, instance_uuid, **limits)

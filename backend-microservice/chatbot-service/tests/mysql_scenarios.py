@@ -14,7 +14,8 @@ def run_mysql_scenarios(token):
     engine = open_database()
     try:
         check_schema(engine)
-        assert set(inspect(engine).get_table_names()) == {"alembic_version", "conversation", "turn", "message"}
+        assert set(inspect(engine).get_table_names()) == {
+            "alembic_version", "conversation", "turn", "message", "daily_usage", "job_lease"}
         with engine.connect() as connection:
             assert connection.scalar(text("SELECT DATABASE()")) == "ecommerce_chatbot"
         clock = [1800000000000]

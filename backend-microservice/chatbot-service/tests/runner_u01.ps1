@@ -20,7 +20,6 @@ function Get-ChatbotU01Paths {
 
 $env:CHATBOT_PORT = [string]$Port
 $env:EUREKA_DEFAULT_ZONE = $EurekaUrl
-$env:CHATBOT_U01_FIXTURE_ENABLED = 'true'
 $homeLine = Get-Content -LiteralPath (Join-Path $service '.venv\pyvenv.cfg') | Where-Object { $_ -match '^home = ' } | Select-Object -First 1
 $basePython = Join-Path $homeLine.Substring(7) 'python.exe'
 $unrelated = Start-Process -FilePath $basePython -ArgumentList @('-c', '"import time; time.sleep(90)"') -WindowStyle Hidden -PassThru

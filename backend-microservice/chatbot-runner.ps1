@@ -53,7 +53,8 @@ function Start-ChatbotU01Process {
     $inherited = @{}
     foreach ($name in @('SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'PATH', 'USERPROFILE',
             'SECURITY_GATEWAY_TOKEN', 'CHATBOT_HOST', 'CHATBOT_PORT',
-            'EUREKA_DEFAULT_ZONE', 'CHATBOT_U01_FIXTURE_ENABLED')) {
+            'EUREKA_DEFAULT_ZONE', 'CHATBOT_DB_HOST', 'CHATBOT_DB_PORT',
+            'CHATBOT_DB_NAME', 'CHATBOT_DB_USER', 'CHATBOT_DB_PASSWORD')) {
         $value = [Environment]::GetEnvironmentVariable($name, 'Process')
         if ($null -ne $value) { $inherited[$name] = $value }
     }
@@ -79,7 +80,7 @@ function Start-ChatbotU01Process {
         try {
             $health = Invoke-RestMethod -Uri "http://${authority}:$port/health/ready" -TimeoutSec 2
             if ($health.status -eq 'UP') {
-                Write-Host "Started chatbot-service U01, pid $($process.Id), port $port"
+                Write-Host "Started chatbot-service U02, pid $($process.Id), port $port"
                 return
             }
         } catch {}

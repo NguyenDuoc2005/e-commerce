@@ -2,14 +2,17 @@
 
 [Hồ sơ](work.md) · [Thiết kế](design.md) · [ADR](adr.md) · [Kiểm thử](testing.md)
 
-**Trạng thái hiện tại.** U01 đã có FastAPI, health, Eureka, route bật tùy chọn và runner
-`-WithChatbot`. Xem [cách thử U01](../../../../backend-microservice/chatbot-service/README.md).
-Phần DB, migration, model, lịch sử, metrics và SSE bên dưới là kế hoạch cho unit sau.
-U01 không đọc các biến DB/LLM, không chạy migration. Danh sách trả rỗng chỉ khi bật
-`CHATBOT_U01_FIXTURE_ENABLED=true`, mặc định API này trả 503.
+**Trạng thái hiện tại.** U01 đã duyệt. U02 có lịch sử thật trên DB `ecommerce_chatbot`,
+migration 001, lọc dữ liệu, owner, phân trang, xóa và kiểm hết hạn 30 ngày. Xem
+[cách chạy U02](../../../../backend-microservice/chatbot-service/README.md).
+Fixture U01 đã gỡ, startup từ chối nếu còn bật `CHATBOT_U01_FIXTURE_ENABLED=true`.
+Migration chạy tường minh trước khi start. Runner chỉ kiểm đúng schema rồi mới chạy.
+Job dọn, quota, model, metrics và SSE vẫn thuộc unit sau. Chưa có lời gọi LLM.
 Route U01 được quản lý bởi [ChatbotRouteConfig](../../../../backend-microservice/api-gateway/src/main/java/com/ecommerce/gateway/config/ChatbotRouteConfig.java)
 với `CHATBOT_ENABLED=true`, độc lập với danh sách route YAML. Các bước trong bảng dưới
-liên quan DB, migration và metrics chỉ áp dụng khi triển khai unit tương ứng.
+về metrics và job chỉ áp dụng khi triển khai unit tương ứng. Với U02, chuẩn bị DB
+và chạy `alembic upgrade head` trước, không tự tạo bảng lúc nhận request. Tên helper
+runner vẫn giữ tương thích U01, truyền riêng các biến DB chatbot cho tiến trình Python.
 
 ## Cấu hình
 

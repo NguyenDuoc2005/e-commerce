@@ -17,7 +17,6 @@ class Settings:
     port: int = 8092
     host: str = "127.0.0.1"
     eureka_url: str = "http://127.0.0.1:8761/eureka"
-    fixture_enabled: bool = False
     instance_uuid: str = field(default_factory=lambda: str(uuid4()))
 
     @classmethod
@@ -50,11 +49,10 @@ class Settings:
             valid = False
         if not valid:
             raise ConfigurationError("EUREKA_DEFAULT_ZONE must be an HTTP Eureka base URL")
-        fixture = os.environ.get("CHATBOT_U01_FIXTURE_ENABLED", "false").lower()
-        if fixture not in {"true", "false"}:
-            raise ConfigurationError("CHATBOT_U01_FIXTURE_ENABLED must be true or false")
+        if os.environ.get("CHATBOT_U01_FIXTURE_ENABLED", "false").lower() != "false":
+            raise ConfigurationError("CHATBOT_U01_FIXTURE_ENABLED was removed in U02")
         try:
             instance_uuid = str(UUID(os.environ.get("CHATBOT_INSTANCE_ID", str(uuid4()))))
         except ValueError:
             raise ConfigurationError("CHATBOT_INSTANCE_ID must be a UUID") from None
-        return cls(token, port, host, url, fixture == "true", instance_uuid)
+        return cls(token, port, host, url, instance_uuid)

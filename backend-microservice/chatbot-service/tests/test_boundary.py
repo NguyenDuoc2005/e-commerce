@@ -10,7 +10,9 @@ from fastapi.testclient import TestClient
 import httpx
 import pytest
 
-from chatbot_service.app import create_app, PREFIX
+from chatbot_service.app import create_app as application, PREFIX
+from chatbot_service.history import HistoryStore
+from conftest import migrated_engine
 from chatbot_service.config import ConfigurationError, Settings
 from chatbot_service.discovery import EurekaClient
 
@@ -21,7 +23,11 @@ AUTH = {"X-Gateway-Token": SECRET, "X-User-Id": "buyer-a"}
 
 
 def settings(**kwargs):
-    return replace(Settings(SECRET, fixture_enabled=True), **kwargs)
+    return replace(Settings(SECRET), **kwargs)
+
+
+def create_app(config, **kwargs):
+    return application(config, history=HistoryStore(migrated_engine(), SECRET), **kwargs)
 
 
 def discovery(config, events=None, callback=None):
@@ -71,7 +77,7 @@ def test_token_has_no_default_or_repr(monkeypatch):
     value = Settings.from_env()
     assert value.gateway_token == SECRET
     assert SECRET not in repr(value)
-    assert not value.fixture_enabled
+    assert not hasattr(value, "fixture_enabled")
 
 
 def test_busy_port_fails_before_create_app(monkeypatch, capsys):
@@ -105,13 +111,13 @@ def test_untrusted_headers_rejected(headers):
 
 
 @pytest.mark.parametrize("owner", ["buyer-a", "buyer-b"])
-def test_explicit_fixture_returns_empty_list_for_authenticated_owner(owner):
+def test_real_history_starts_empty_for_authenticated_owner(owner):
     config = settings()
     with TestClient(create_app(config, discovery=discovery(config))) as client:
         result = client.get(PREFIX + "/conversations?limit=50", headers={**AUTH, "X-User-Id": owner})
         assert result.status_code == 200
         assert result.json() == {"data": {"items": [], "nextCursor": None}}
-        assert result.headers["X-Chatbot-Fixture"] == "U01"
+        assert "X-Chatbot-Fixture" not in result.headers
 
 
 @pytest.mark.parametrize("query", ["userId=buyer-b", "limit=0", "limit=51", "limit=abc",
@@ -122,11 +128,11 @@ def test_query_schema_no_identity_or_fabricated_pagination(query):
         assert client.get(PREFIX + "/conversations?" + query, headers=AUTH).status_code == 422
 
 
-def test_fixture_disabled_by_default_and_no_write_endpoints():
-    config = settings(fixture_enabled=False)
+def test_fixture_removed_and_history_endpoints_available():
+    config = settings()
     with TestClient(create_app(config, discovery=discovery(config))) as client:
-        assert client.get(PREFIX + "/conversations", headers=AUTH).status_code == 503
-        assert client.post(PREFIX + "/conversations", headers=AUTH, json={}).status_code == 405
+        assert client.get(PREFIX + "/conversations", headers=AUTH).status_code == 200
+        assert client.post(PREFIX + "/conversations", headers=AUTH, json={}).status_code == 201
         assert client.get(PREFIX + "/other/messages", headers=AUTH).status_code == 404
         assert client.delete(PREFIX + "/other", headers=AUTH).status_code == 404
         assert client.get("/docs").status_code == 404

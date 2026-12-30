@@ -3,6 +3,24 @@ from ipaddress import ip_address
 
 import httpx
 import pytest
+from pathlib import Path
+from sqlalchemy import create_engine, event
+from sqlalchemy.pool import StaticPool
+from alembic import command
+from alembic.config import Config
+
+
+def migrated_engine():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False},
+                           poolclass=StaticPool, hide_parameters=True)
+    @event.listens_for(engine, "connect")
+    def foreign_keys(connection, record):
+        connection.execute("PRAGMA foreign_keys=ON")
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+    return engine
 
 
 @pytest.fixture(autouse=True)

@@ -15,6 +15,9 @@ def check_dependencies():
     import fastapi  # noqa: F401
     import httpx  # noqa: F401
     import uvicorn  # noqa: F401
+    import sqlalchemy  # noqa: F401
+    import alembic  # noqa: F401
+    import pymysql  # noqa: F401
 
 
 def bind_socket(settings):
@@ -71,6 +74,15 @@ def main():
             raise ConfigurationError("Stop file already exists")
         with bind_socket(settings) as sock:
             if args.check:
+                from .database import open_database, check_schema
+                from sqlalchemy.exc import SQLAlchemyError
+                engine = open_database()
+                try:
+                    check_schema(engine)
+                except SQLAlchemyError:
+                    raise ConfigurationError("Chatbot database or migration is unavailable") from None
+                finally:
+                    engine.dispose()
                 return 0
             asyncio.run(serve(settings, sock, args.stop_file))
         return 0

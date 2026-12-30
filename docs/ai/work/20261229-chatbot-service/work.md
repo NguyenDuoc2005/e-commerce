@@ -1,6 +1,6 @@
 # Chatbot cho người mua · Hồ sơ AI-DLC
 
-**Construction U01 · Đã duyệt · `DONE` · U02 được giao triển khai tiếp theo**
+**U01 đã duyệt và commit · U02 `DONE`, chủ dự án đã duyệt kết quả**
 
 Ngày 29/12/2026 · Mốc khảo sát ban đầu `02237c4` · Phạm vi duyệt ban đầu là tài liệu
 và skill. Quyền triển khai U01 và mốc nguồn hiện tại được ghi ở cuối hồ sơ.
@@ -337,3 +337,100 @@ không gồm secret, môi trường Python hoặc thay đổi ngoài phạm vi. 
 
 **Bước tiếp theo.** Sau commit U01, triển khai riêng U02 theo yêu cầu tiếp theo của chủ
 dự án, dùng DB riêng `ecommerce_chatbot` và quy tắc lọc dữ liệu đã duyệt. Chưa làm U03.
+
+## Construction U02
+
+U01 đã được commit riêng tại `5d9975d`, gồm đúng 26 file đã rà, không có secret hoặc
+`.venv`, working tree sạch sau commit. Chủ dự án giao tiếp riêng U02 trong phiên này.
+Phạm vi U02 gồm migration 001, DB `ecommerce_chatbot`, bộ lọc thay đoạn nhạy cảm bằng
+nhãn, tạo/đọc/xóa hội thoại và tin theo owner, phân trang, mốc 30 ngày và chống ghi lại
+sau xóa. Gỡ fixture U01. Chưa triển khai quota, job dọn, LLM hoặc U03.
+
+Test offline dùng SQLite riêng qua cùng migration. Test tích hợp MySQL chỉ dùng
+container thử mới, DB `ecommerce_chatbot` và dữ liệu tổng hợp. Không đọc, reset hoặc
+ghi DB của service khác. Môi trường DB của người dùng được giữ nguyên.
+
+### Kết quả U02 sau khi tiếp tục ngày 30/12/2026
+
+Đã đọc lại hồ sơ, units, trạng thái Git, diff tracked và file mới. Tiếp tục trên commit
+`5d9975d`, giữ các thay đổi U02 đã có. Ca Unicode trước đó lỗi tại HTTP client khi
+serialize surrogate, chưa đến được service. Đã sửa test gửi JSON escape nguyên dạng
+qua HTTP và kiểm service trả 422. Không thay đổi hành vi để né lỗi test.
+
+**Hành vi triển khai.** U02 dùng SQLAlchemy, PyMySQL và Alembic 001. Chỉ cho phép DB
+`ecommerce_chatbot`, account và mật khẩu lấy từ môi trường, không có mặc định. Migration
+chạy tường minh trước startup, không tự tạo bảng trong request. Health và runner kiểm
+đúng revision 001. Fixture U01 đã gỡ, bật biến fixture cũ bị từ chối khi khởi động.
+
+API tạo, danh sách, đọc tin, gửi tin và xóa dùng owner từ gateway. Cursor có chữ ký,
+ràng buộc loại danh sách, owner và hội thoại. Chỉ lưu văn bản đã lọc, digest trên câu
+đã lọc, không lưu bản gốc hoặc bản đồ phục hồi PII. Bộ lọc chỉ thay đoạn nhạy cảm bằng
+nhãn, giữ nguyên phần còn lại, kiểm lại trước khi lưu và khi ghép ngữ cảnh.
+
+**Quyết định kỹ thuật trong U02.** Chưa có LLM, phản hồi chạy thật là thông báo dịch vụ
+“Tin nhắn đã được lưu. Tính năng trả lời tự động chưa được bật.”, `outcome=unavailable`,
+`remainingToday=null`. Responder giả chỉ inject trong test. Không có biến bật model giả.
+Khóa hội thoại và version bảo vệ ghi/xóa, unique request key chống lưu trùng cùng lượt.
+Chưa có bảng quota, lease job, kiểm giới hạn tin hoặc vòng tool của U03/U04.
+
+| Tiêu chí U02 | Kết quả và bằng chứng ngày 30/12/2026 |
+|---|---|
+| Migration 001 và DB riêng | PASS. Cùng Alembic chạy trên SQLite test và MySQL thật trong container riêng. Chạy upgrade hai lần vẫn giữ dữ liệu. Đúng 4 bảng `alembic_version`, `conversation`, `turn`, `message`. Tên DB khác bị chặn trước kết nối. |
+| Tạo và lưu lịch sử thật | PASS. Qua gateway/Eureka/Python/MySQL thật, tạo hội thoại 201, gửi tin 200, đọc được dữ liệu đã lọc. Không còn header hoặc đường xử lý fixture U01. |
+| T02 · Owner và header | PASS. Buyer khác không đọc, gửi tin, xóa hoặc replay hội thoại của A. UserId thừa trong body bị từ chối. Cursor khác owner/hội thoại trả 404, sửa chữ ký trả 422. MySQL phân biệt hoa thường cho owner. |
+| Phân trang | PASS. Hội thoại có cùng thời điểm vẫn không trùng/mất bản ghi trên các trang. Tin lấy trang gần nhất trước, thứ tự trong trang tăng theo seq. Giới hạn 1–50, trường thừa và query trùng bị từ chối. |
+| T04 · Đúng mốc 30 ngày | PASS. Ngày 29 đọc được, đúng `last_activity + 30 × 24 giờ` bị chặn dù không có job. Đọc và replay không gia hạn. Tin buyer mới được chấp nhận gia hạn. Kiểm trên đồng hồ giả và MySQL thật. |
+| Xóa và ghi đến muộn | PASS. Xóa cascade tin/lượt trên MySQL. Phản hồi đang chờ khi hội thoại bị xóa không thể ghi lại hoặc tái tạo. Đọc/xóa lại trả 404. |
+| Giao dịch đồng thời | PASS. Hai writer qua connection riêng của MySQL, tối đa một lượt running và lượt kia 409. Connection khác xóa trước khi hoàn tất thì complete trả 404, không còn tin/lượt của hội thoại đó. |
+| T09 · Lọc sót và lọc nhầm | PASS trên bộ hồi quy. Dò điện thoại tách nhóm, Unicode/zero-width, email, token, tên và địa chỉ có nhãn. Giữ nguyên giá, cỡ, mã đơn và câu không nhạy cảm. Chạy lọc hai lần không đổi nhãn. |
+| T09 · Câu nối tiếp và câu hỏi tự do | PASS. Responder giả nhận nguyên phần còn lại và lịch sử đã lọc. Giữ “đôi đó”, phủ định, so sánh và 650.000 đ. Không ép câu tự do thành schema tìm hàng. |
+| Không lộ nội dung qua lỗi/log | PASS. Dấu PII vắng trong DB, phản hồi, ngữ cảnh gửi responder và log service. Lỗi bộ lọc hoặc ranh giới mơ hồ trả 422 an toàn, không ghi tin đầu vào. JSON key trùng, Unicode lỗi và body sai không phản chiếu dữ liệu. |
+| Ranh giới U01 và vận hành | PASS. Chạy lại token/JWT/vai trò/header giả qua gateway thật, heartbeat và hủy đăng ký. PowerShell start/stop với DB được lọc qua environment đạt, kiểm PID và không dừng Python khác. |
+| Đúng phạm vi | PASS. Chỉ migration 001, không có `daily_usage`, `job_lease`, scheduler, LLM, tool hoặc thay đổi DB service khác. U01 giữ nguyên commit riêng, U02 chưa commit. |
+
+**Lệnh và kết quả đã chạy.** Từ thư mục `backend-microservice/chatbot-service/`
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q -m "boundary or history" --tb=short
+.\.venv\Scripts\python.exe -m pip check
+# JAVA_HOME trỏ JDK 17, Docker và quyền CIM sẵn sàng
+.\.venv\Scripts\python.exe -B -u tests/integration_u02.py
+```
+
+Kết quả mới quan sát được gồm **74/74 test Python**, `pip check` đạt, MySQL integration
+và luồng gateway/Eureka/Python thật đạt. Bài thử chỉ tạo container mang nhãn riêng và DB
+`ecommerce_chatbot`, mật khẩu ngẫu nhiên qua environment, cổng loopback tạm. Đã kiểm
+đúng nhãn trước khi dừng container. Các tiến trình thử đều đã dừng. Không dùng kết quả
+test cũ để kết luận lần tiếp tục này.
+
+Từ gốc repo, kiểm tài liệu đạt 30 file, 325 liên kết nội bộ trước khi thêm kết quả này,
+21/21 test trình kiểm tra tài liệu. `git diff --check`, `git diff --cached --check`,
+kiểm file untracked và cú pháp hai script PowerShell liên quan đều đạt. Diff hiện chỉ
+gồm U02, không stage thêm file, không commit U02, không chứa `.venv` hoặc secret.
+
+**Review P0/P1.** Đã rà owner, collation MySQL, khóa giao dịch, version, cursor, hạn
+lịch sử, cascade, log và scope DB. Không phát hiện lỗi chặn còn tồn tại trong phần đã
+kiểm. Bộ lọc có giới hạn với tên không nhãn, số viết bằng chữ và cách diễn đạt mới,
+không cam kết loại hết mọi PII. Ngữ cảnh ghép vượt giới hạn an toàn của bộ lọc sẽ bị
+từ chối, chưa triển khai quản lý ngữ cảnh và chi phí của các unit sau.
+
+**Chưa kiểm hoặc ngoài phạm vi.** Chưa chạy migration trên MySQL hiện có của chủ dự án,
+chưa thử với tài khoản buyer thật, toàn stack 11/12 service hoặc backup/restore thực tế.
+Chưa chạy model thật để đánh giá hiểu nghĩa. Vẫn có hai cảnh báo deprecation từ dependency
+Python. Job dọn dữ liệu, quota và thu hồi lượt running sau crash thuộc U03, chưa có ở U02.
+Đúng hạn thì API từ chối nhưng dữ liệu vật lý chờ job của U03, trừ khi owner xóa trước hạn.
+
+**File thay đổi và tự thử.** Mã, migration, lock, mẫu môi trường và test ở
+`backend-microservice/chatbot-service/`. Runner chỉ thêm whitelist biến DB chatbot.
+Đồng bộ `work.md`, `units.md`, `testing.md`, `runbook.md` với trạng thái U02.
+[README U02](../../../../backend-microservice/chatbot-service/README.md) có bước chuẩn bị
+DB/account riêng, chạy migration, gọi qua gateway và chạy bài test MySQL cô lập.
+
+**Hoàn tác.** Dừng chatbot và tắt route nếu cần, giữ nguyên DB và dữ liệu. Không dùng
+fixture U01 thay lịch sử thật. Không tự downgrade xóa bảng, reset DB hoặc xóa volume.
+Khôi phục binary tương thích schema hoặc snapshot đã duyệt trong nhiệm vụ riêng.
+
+**Ghi nhận duyệt U02 ngày 30/12/2026.** Chủ dự án xác nhận “Tôi đã thử U02 và đạt”,
+đánh dấu đã duyệt, yêu cầu commit riêng U02 rồi triển khai chỉ U03. U02 là `DONE`,
+đã duyệt kết quả. Quyền commit chỉ gồm U02, không gồm công cụ/seed đang sửa riêng.
+Sau commit U02 mới bắt đầu U03; chưa có quyền U04 hoặc phát hành. U01 giữ mốc `5d9975d`.

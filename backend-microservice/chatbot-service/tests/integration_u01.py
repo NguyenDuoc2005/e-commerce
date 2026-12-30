@@ -92,7 +92,7 @@ def main():
                 python_process = start("python", [sys.executable, "-B", "-m", "chatbot_service", "--stop-file", str(stop_file)], {
                     "SECURITY_GATEWAY_TOKEN": gateway_token,
                     "CHATBOT_PORT": str(chatbot_port), "EUREKA_DEFAULT_ZONE": discovery_url,
-                    "CHATBOT_U01_FIXTURE_ENABLED": "true",
+                    **{key: value for key, value in os.environ.items() if key.startswith("CHATBOT_DB_")},
                 }, SERVICE)
                 health = f"http://127.0.0.1:{chatbot_port}/health/ready"
                 wait_for(client, health, lambda r: r.status_code == 200)
@@ -128,8 +128,8 @@ def main():
                 response = client.get(url, headers={"Authorization": "Bearer " + bearer,
                     "X-Gateway-Token": "forged", "X-User-Id": "buyer-b"})
                 require(response.status_code == 200, "Authenticated gateway path failed")
-                require(response.json() == {"data": {"items": [], "nextCursor": None}}, "Unexpected fixture body")
-                require(response.headers.get("X-Chatbot-Fixture") == "U01", "Fixture must be labeled")
+                require(response.json() == {"data": {"items": [], "nextCursor": None}}, "Unexpected history body")
+                require("X-Chatbot-Fixture" not in response.headers, "U01 fixture must be removed")
                 print("PASS buyer via real Gateway -> Eureka -> Python, forged headers replaced")
                 require(client.get(url, headers={"Authorization": "Bearer " + token(key, owner=None),
                     "X-User-Id": "forged"}).status_code == 401, "Missing identity must fail downstream")
@@ -139,6 +139,32 @@ def main():
                 require(client.get(direct, headers={"X-Gateway-Token": "wrong", "X-User-Id": "buyer-a"}).status_code == 401,
                         "Wrong gateway token accepted")
                 print("PASS direct missing/wrong gateway token")
+                headers = {"Authorization": "Bearer " + bearer}
+                created = client.post(url, headers=headers, json={})
+                require(created.status_code == 201, "Gateway conversation create failed")
+                identifier = created.json()["data"]["id"]
+                messages_url = url + "/" + identifier + "/messages"
+                from uuid import uuid4
+                appended = client.post(messages_url,
+                    headers={**headers, "Idempotency-Key": str(uuid4())},
+                    json={"text": "Đôi đó màu trắng cỡ 41 không? SĐT mình là 0901234567."})
+                require(appended.status_code == 200, "Gateway filtered message write failed")
+                stored = client.get(messages_url, headers=headers)
+                require(stored.status_code == 200 and "0901234567" not in stored.text,
+                        "Raw sensitive data escaped through gateway history")
+                require(stored.json()["data"]["items"][0]["text"] ==
+                    "Đôi đó màu trắng cỡ 41 không? SĐT mình là [SĐT].", "Redaction changed meaning")
+                other = {"Authorization": "Bearer " + token(key, owner="buyer-b")}
+                require(client.get(messages_url, headers=other).status_code == 404, "Cross-owner read succeeded")
+                require(client.post(messages_url, headers={**other, "Idempotency-Key": str(uuid4())},
+                    json={"text": "Cỡ 42"}).status_code == 404, "Cross-owner write succeeded")
+                require(client.delete(url + "/" + identifier, headers=other).status_code == 404,
+                        "Cross-owner delete succeeded")
+                require(client.delete(url + "/" + identifier, headers=headers).status_code == 204,
+                        "Gateway history delete failed")
+                require(client.get(messages_url, headers=headers).status_code == 404,
+                        "Deleted history remained readable")
+                print("PASS U02 real Gateway -> Python -> MySQL create, redaction, owner checks and delete")
                 # Wait for the actual periodic heartbeat, not a manual renew invocation.
                 renewed = wait_for(client, discovery_url + "/apps/CHATBOT-SERVICE/" + instance_id,
                     lambda r: r.status_code == 200 and r.json()["instance"]["leaseInfo"]["lastRenewalTimestamp"]
@@ -149,7 +175,8 @@ def main():
                 wait_for(client, discovery_url + "/apps/CHATBOT-SERVICE/" + instance_id,
                          lambda r: r.status_code == 404, timeout=10)
                 print("PASS graceful shutdown deregistered only the owned Eureka instance")
-                runner_env = {**environment, "SECURITY_GATEWAY_TOKEN": gateway_token}
+                runner_env = {**environment, "SECURITY_GATEWAY_TOKEN": gateway_token,
+                    **{key: value for key, value in os.environ.items() if key.startswith("CHATBOT_DB_")}}
                 runner_log = folder / "runner-result.txt"
                 with runner_log.open("w", encoding="utf-8") as output:
                     result = subprocess.run([
@@ -167,6 +194,14 @@ def main():
                 print("PASS PowerShell runner start/stop, PID identity check and unrelated process isolation")
         finally:
             stop_file.touch(exist_ok=True)
+            # Windows venv launchers own a base-interpreter child. Let the stop
+            # watcher shut both down before terminating the launcher, otherwise
+            # the worker can retain the log handle after this test fails.
+            if 'python_process' in locals() and python_process.poll() is None:
+                try:
+                    python_process.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    pass
             for process in reversed(processes):
                 if process.poll() is None:
                     process.terminate()

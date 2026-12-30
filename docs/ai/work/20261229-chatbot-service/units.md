@@ -3,9 +3,10 @@
 [Hồ sơ](work.md) · [Thiết kế](design.md) · [Kiểm thử](testing.md) · [Vận hành](runbook.md)
 
 U01 đã được chủ dự án tự thử và duyệt, trạng thái `DONE` trong [hồ sơ](work.md#construction-u01).
-Các unit từ U02 trở đi vẫn là kế hoạch.
-Marker `boundary` và cờ `-WithChatbot` đã có. Mỗi unit phải chạy được với dữ liệu giả hoặc hạ tầng test riêng.
-Không cần tài khoản LLM trả phí để nghiệm thu CI. Ưu tiên hoàn thành U01 trước.
+U02 đã được chủ dự án tự thử và duyệt kết quả, xem [hồ sơ U02](work.md#construction-u02).
+Các unit từ U03 trở đi vẫn là kế hoạch. Marker `boundary`, `history` và cờ
+`-WithChatbot` đã có. Mỗi unit phải kiểm được bằng dữ liệu giả hoặc hạ tầng test riêng.
+Không cần tài khoản LLM trả phí để nghiệm thu CI.
 
 Lệnh ngắn trong bảng chỉ dùng cho nhóm test offline. Khi có test tích hợp hoặc live
 cùng marker, dùng bộ lọc `-m "(tên_nhóm) and not integration and not live"` như

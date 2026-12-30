@@ -8,6 +8,7 @@ testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
     "boundary: U01 configuration, trust boundary and discovery",
+    "history: U02 migrations, owner-scoped persistence and privacy",
     "integration: requires a running local service",
     "live: requires external providers",
 ]

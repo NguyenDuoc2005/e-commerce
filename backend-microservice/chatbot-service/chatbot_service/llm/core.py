@@ -213,6 +213,8 @@ class Core:
                     raise
                 except asyncio.TimeoutError:
                     raise ProviderError("timeout") from None
+                except ProviderError:
+                    raise
                 except Exception:
                     raise ProviderError("upstream") from None
                 await guard.check()

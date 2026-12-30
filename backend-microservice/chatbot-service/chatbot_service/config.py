@@ -22,6 +22,8 @@ class Settings:
     daily_limit: int = 20
     turn_lease_seconds: int = 60
     cleanup_interval_seconds: int = 3600
+    llm_enabled: bool = False
+    gateway_base_url: str = "http://127.0.0.1:8080"
 
     @classmethod
     def from_env(cls):
@@ -68,10 +70,28 @@ class Settings:
             if not raw.isascii() or not raw.isdigit() or len(raw) > 7 or not 1 <= int(raw) <= maximum:
                 raise ConfigurationError(name + " must be a positive integer within its supported range")
             limits[field_name] = int(raw)
-        # U04 validates the selected provider/model but does not activate model I/O.
-        # The adapter factory requires its key when explicitly constructed (U05 wiring).
-        ModelSettings.from_env(require_key=False)
-        return cls(token, port, host, url, instance_uuid, **limits)
+        enabled = os.environ.get("CHATBOT_LLM_ENABLED", "false").lower()
+        if enabled not in {"true", "false"}:
+            raise ConfigurationError("CHATBOT_LLM_ENABLED must be true or false")
+        ModelSettings.from_env(require_key=enabled == "true")
+        gateway = validate_gateway(os.environ.get("GATEWAY_BASE_URL", cls.gateway_base_url))
+        return cls(token, port, host, url, instance_uuid, **limits,
+                   llm_enabled=enabled == "true", gateway_base_url=gateway)
+
+
+def validate_gateway(value):
+    try:
+        parsed = urlsplit(value)
+        valid = (parsed.scheme in {"http", "https"} and parsed.hostname
+                 and not parsed.username and not parsed.password and not parsed.query
+                 and not parsed.fragment and parsed.path in {"", "/"}
+                 and not any(c.isspace() or ord(c) < 32 for c in value))
+        _ = parsed.port
+    except (ValueError, TypeError):
+        valid = False
+    if not valid:
+        raise ConfigurationError("GATEWAY_BASE_URL must be an HTTP origin without credentials")
+    return value.rstrip("/")
 
 
 @dataclass(frozen=True)

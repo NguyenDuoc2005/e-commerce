@@ -1,13 +1,102 @@
-# chatbot-service · U03 HTTP và thư viện U04
+# chatbot-service · U05 gợi ý sản phẩm qua JSON API
 
 U01 đã được duyệt và commit riêng tại `5d9975d`. U02 lưu lịch sử thật trong MySQL
 `ecommerce_chatbot`, có migration 001, kiểm owner, phân trang và xóa. U02 đã duyệt và
 commit riêng tại `b330674`. U03 thêm migration 002, quota, lease, token ledger, job dọn
 và metric; chưa bật LLM, tool, UI hoặc SSE. Fixture U01 đã gỡ.
 Nếu còn đặt `CHATBOT_U01_FIXTURE_ENABLED=true` thì startup từ chối để tránh chạy nhầm.
-U03 đã được chủ dự án duyệt. U04 bổ sung core/adapter Claude trong `chatbot_service/llm/`,
-kiểm bằng model/transport giả. Chưa nối model vào API gửi tin, chưa thêm tool nghiệp
-vụ, UI hay SSE. Endpoint U03 tiếp tục trả thông báo dịch vụ như trước; health vẫn ghi U03.
+U01–U04 đã được chủ dự án duyệt; U04 commit riêng `b2fd07f`. U05 nối core/Claude và
+`search_products` vào POST hiện có, kiểm bằng model/transport giả. Chưa có UI, SSE hay
+tool đơn hàng. Mặc định LLM tắt và health ghi U03; bật tường minh thì health ghi U05.
+
+## Chat thử với Claude thật (tự chạy)
+
+Từ gốc repo, trong PowerShell, nhập key vào lời nhắc ẩn. Ứng dụng nhận key qua môi
+trường tiến trình, không tự đọc `.env` và không cần ghi key vào file hoặc command history.
+
+```powershell
+$secret = Read-Host 'ANTHROPIC_API_KEY' -AsSecureString
+$env:ANTHROPIC_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
+Remove-Variable secret
+try {
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\run-chatbot.ps1 -WithClaude
+} finally {
+    Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+}
+```
+
+`run-chatbot.ps1` đã bổ sung `-WithClaude`, kiểm key/provider/model trước khi dừng stack
+cũ, và chuyển cấu hình LLM cho chatbot qua `chatbot-runner.ps1`. Không cần tự sửa script.
+Vẫn tự lấy mật khẩu MySQL từ cấu hình Docker hiện có, xoay hai account chatbot, cài
+dependency, migrate head/schema 002, bật backend/notification/chatbot và kiểm health.
+Không seed/reset dữ liệu hoặc bật FE. Lần sau có thể thêm `-SkipBuild` nếu jar đã mới.
+Không có `-WithClaude` và `CHATBOT_LLM_ENABLED` không bật thì giữ chế độ thông báo U03.
+Key chỉ đi vào runtime/preflight Python; Docker/SQL/pip không nhận key từ helper native.
+
+Mặc định `LLM_PROVIDER=claude`, `LLM_MODEL=claude-haiku-5-5`, tối đa 5 vòng. Có thể đặt
+`$env:LLM_MODEL` thành model Claude mà account được cấp quyền trước khi chạy; không
+tự chuyển hãng hoặc model nếu lỗi. Quyền truy cập model mặc định chưa kiểm bằng API thật.
+Health không gọi hãng và không chứng minh key/model hoạt động. Một POST thật mới gọi model.
+Catalog/search/seller cần sẵn sàng và có dữ liệu phù hợp; lỗi nguồn trả thông báo chưa xác minh.
+
+Chưa có màn hình chatbot U06. Sau khi đăng nhập buyer hợp lệ để có ACCESS JWT, dùng
+PowerShell khác gọi gateway, không gửi `X-Gateway-Token` hoặc `X-User-Id` từ client:
+
+```powershell
+$secret = Read-Host 'Buyer ACCESS JWT' -AsSecureString
+$headers = @{Authorization = 'Bearer ' + [System.Net.NetworkCredential]::new('', $secret).Password}
+Remove-Variable secret
+$base = 'http://127.0.0.1:8080/api/v1/buyer/chatbot'
+try {
+    $conversation = Invoke-RestMethod -Method Post -Uri "$base/conversations" -Headers $headers -ContentType 'application/json' -Body '{}'
+    $id = $conversation.data.id
+    $headers['Idempotency-Key'] = [guid]::NewGuid().ToString()
+    $body = @{text='Tìm giày đen cỡ 42 tối đa 700 nghìn'} | ConvertTo-Json
+    $reply = Invoke-RestMethod -Method Post -Uri "$base/conversations/$id/messages" -Headers $headers -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body))
+    $reply.data.message.text
+    # Hỏi tiếp: giữ $id, thay text và tạo Idempotency-Key mới.
+    # Retry cùng tin khi chưa rõ kết quả: giữ nguyên text và key để nhận replay.
+} finally {
+    $headers.Clear()
+    Remove-Variable headers
+}
+```
+
+Tắt: bỏ `-WithClaude`, đặt `CHATBOT_LLM_ENABLED=false` rồi khởi động lại bằng script;
+schema/lịch sử/quota giữ nguyên. Không cần downgrade DB. Chưa chạy stack/Claude thật
+trong U05; hướng dẫn này là bước nghiệm thu local do chủ dự án tự thực hiện.
+
+## Tool sản phẩm U05
+
+Chỉ sáu trường `q, color, sizeValue, minPrice, maxPrice, sort`; giá là chuỗi Decimal,
+không nhận ID/header/URL/phân trang từ model. Ít nhất một từ khóa/bộ lọc, sort-only hỏi rõ.
+Client public chỉ GET qua `GATEWAY_BASE_URL` cố định, không chuyển Bearer/owner/token buyer;
+tắt redirect/proxy. GET tối đa 3 giây, connect 1 giây, response 256000 byte; tối đa một
+retry cho network/timeout/429/502/503/504 trong deadline. Tool có tổng hạn 3 giây theo core.
+401/403 dừng lượt, không retry/fallback. Không gọi DB service khác hoặc API products cũ.
+
+Search lấy 5 ứng viên/trang, tối đa hai trang/10 ứng viên, giữ nguyên filter/sort/cursor,
+khử trùng ID. Chỉ đọc tiếp khi bị loại hợp lệ hết; có kết quả hoặc lỗi xác minh thì dừng.
+Shop phải APPROVED. Detail phải khớp product/seller, ACTIVE; màu/cỡ/giá/tồn trên cùng
+SKU ACTIVE. Không dùng giá/tồn chỉ mục. Buying loại tồn 0; hỏi tồn cụ thể được trả 0 đã kiểm.
+Thiếu hoặc sai kiểu không thành 0. Biên giá Decimal gồm hai đầu, dưới/trên kiểm chặt hơn.
+
+Server kiểm lại màu/cỡ/biên giá nhận dạng được từ câu buyer đã lọc; không nới điều kiện.
+Đây là nhận dạng hữu hạn, chưa chứng minh hiểu mọi cách diễn đạt/ngữ cảnh tiếng Việt.
+Chỉ đưa tên/màu/cỡ đã làm sạch, giá Decimal string và quantity vào model. Bỏ mô tả/HTML,
+URL, tên nghi chèn lệnh, IDs, cursor và lý do nội bộ shop. Mỗi lượt xác minh nguồn lại.
+Raw tool chỉ trong RAM. Giá/tồn trong phản hồi được server dựng từ nguồn vừa kiểm;
+văn bản/số liệu model tự tạo không được công bố. Không có tool thì hỏi rõ nhu cầu.
+Phân biệt `empty` (trong kết quả đã xét) và `unavailable` (chưa xác minh); không kết luận
+hết hàng toàn sàn. Không nới truy vấn sau empty/lỗi để che kết quả. Không giữ/đặt hàng.
+
+POST giữ owner/quota/lease/replay U03, lưu hai tin đã lọc, không lưu raw tool. Outcome
+được lưu/phát lại là `final`, `empty` hoặc `unavailable`; lỗi provider/tool trái quyền
+trả 503 và chỉ giữ tin user, không ghi reply dở. Usage thiếu giữ dự trù, không hoàn suất.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m pytest -q -m 'products and not integration and not live'
+```
 
 ## Cài dependency và kiểm thử offline
 
@@ -36,13 +125,14 @@ account/key thật, không gọi API model và không tính phí.
 
 Interface trung lập gồm ModelRequest, ModelReply, ModelEvent, ToolCall/ToolResult và
 Usage. Core không nhập SDK hoặc client nghiệp vụ. Registry tool rỗng mặc định; tool
-trong test là callback tổng hợp trong RAM. Không có search_products hay API order.
+trong U04 là callback tổng hợp trong RAM; U05 chỉ đăng ký search_products theo từng lượt.
+Chưa có API order.
 FakeModel chỉ inject trong process, không có biến môi trường bật fake cho production.
 
 ModelSettings mặc định `LLM_PROVIDER=claude`, `LLM_MODEL=claude-haiku-5-5`,
 `CHATBOT_MAX_TOOL_ROUNDS=5` (1–5). Provider chưa hỗ trợ/model sai bị từ chối trước bind.
-`ANTHROPIC_API_KEY` chỉ bắt buộc khi gọi factory tạo adapter; U04 chưa tạo adapter từ
-lifespan hoặc API U03. Không sửa `.env`/runner để mở model trong unit này. Factory
+`ANTHROPIC_API_KEY` bắt buộc khi CHATBOT_LLM_ENABLED=true hoặc tạo adapter tường minh.
+Khi tắt cờ, POST giữ chế độ thông báo U03 và không tạo adapter. Factory
 không fallback OpenAI, không đọc profile credential thay cho key và không cho custom
 headers. URL hãng cố định; tắt proxy môi trường, redirect và retry SDK.
 
@@ -50,7 +140,8 @@ Core yêu cầu guard của turn đã được U03 tiếp nhận: kiểm owner/l
 model/tool và trước kết thúc, giữ trước ngân sách tối đa của lượt, quyết toán đúng một
 lần khi usage đầy đủ. Usage thiếu hoặc lỗi không rõ kết quả giữ dự trù tới hết ngày;
 không hoàn suất tin đã commit. Guard không tự tạo turn hoặc ghi câu trả lời; ghép API
-và lưu phản hồi là U05. Model giả kiểm riêng xóa hội thoại, hết lease và hủy giữa chừng.
+và lưu phản hồi đã được U05 ghép tại ProductReplies/API. Model giả kiểm riêng xóa hội thoại,
+hết lease và hủy giữa chừng.
 
 Mỗi lượt tối đa 5 lần thực thi tool, 1 call/vòng và 6 request. Không tự retry. Lần
 tổng hợp cuối bỏ tools/tool_choice; nhiều call hoặc call lặp/lạ bị chặn trước dispatch.
@@ -149,7 +240,7 @@ Tạo trả 201. Tin nhắn trả 200, lịch sử có tin đã lọc và thông
 Cursor bị sửa trả 422, cursor dùng sang owner hoặc hội thoại khác trả 404.
 SSE trả 406 vì thuộc đợt sau. Không đưa token gateway vào request của buyer.
 
-**Giới hạn U03.** LLM chưa bật. Phản hồi thực tế là “Tin nhắn đã được lưu. Tính năng trả
+**Khi tắt LLM.** Phản hồi thực tế là “Tin nhắn đã được lưu. Tính năng trả
 lời tự động chưa được bật.”, `outcome=unavailable`. Tin mới có `remainingToday` nguyên
 không âm; replay giữ nguyên kết quả đã commit (turn cũ U02 có thể vẫn null).
 Phản hồi giả chỉ được inject trong test, không có biến môi trường bật model giả.
@@ -178,7 +269,7 @@ Lease turn mặc định 60 giây. Lượt mất lease bị từ chối hoàn t�
 hoặc job thu hồi turn cũ thành failed, không tự gửi lại câu hỏi. Token ledger nội bộ
 giữ chỗ một lần theo turn (tối đa 52224 token), quyết toán tổng input/output đúng một
 lần; usage thiếu giữ dự trù đến hết ngày. U03 chưa gọi hãng nên tin thông báo dịch vụ
-không phát sinh token hãng. Chưa có trần chi phí theo tiền hoặc vòng tool U04.
+không phát sinh token hãng. Khi bật U05 áp dụng vòng tool U04; chưa có trần chi phí theo tiền.
 
 Job bắt đầu sau schema gate, poll 30 giây, giành lease 60 giây và chạy dọn mỗi giờ mặc
 định. Mỗi lô tối đa 100, mỗi pha tối đa 100 lô/lượt chạy. Job thu hồi turn quá lease,

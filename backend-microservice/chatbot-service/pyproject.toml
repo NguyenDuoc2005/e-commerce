@@ -11,6 +11,7 @@ markers = [
     "history: U02 migrations, owner-scoped persistence and privacy",
     "limits: U03 quotas, token counters, leases and cleanup",
     "adapters: U04 neutral model/core and Claude SDK with fake transport only",
+    "products: U05 verified catalog/seller tools and JSON chat with fake model/HTTP",
     "integration: requires a running local service",
     "live: requires external providers",
 ]

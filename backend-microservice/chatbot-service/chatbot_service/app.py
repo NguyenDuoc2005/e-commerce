@@ -1,6 +1,7 @@
-"""U03 owner-scoped history, quota and leased maintenance. No model or tool calls."""
+"""Owner-scoped JSON chat. U05 model/products are explicitly enabled at startup."""
 
 from contextlib import asynccontextmanager
+import asyncio
 import hmac
 import logging
 from uuid import uuid4
@@ -31,8 +32,11 @@ def failure(request, status, code):
     )
 
 
-def create_app(settings=None, *, discovery=None, history=None, responder=None, maintenance=None):
+def create_app(settings=None, *, discovery=None, history=None, responder=None, maintenance=None, replies=None):
     settings = settings or Settings.from_env()
+    if settings.llm_enabled and replies is None:
+        from .replies import ProductReplies
+        replies = ProductReplies.from_settings(settings)
     discovery = discovery or EurekaClient(settings)
     owns_engine = history is None
     history = history or HistoryStore(open_database(), settings.gateway_token,
@@ -56,14 +60,18 @@ def create_app(settings=None, *, discovery=None, history=None, responder=None, m
             yield
         finally:
             try:
-                if maintenance is not None:
-                    await maintenance.close()
+                if replies is not None:
+                    await replies.close()
             finally:
                 try:
-                    await discovery.close()
+                    if maintenance is not None:
+                        await maintenance.close()
                 finally:
-                    if owns_engine:
-                        history.engine.dispose()
+                    try:
+                        await discovery.close()
+                    finally:
+                        if owns_engine:
+                            history.engine.dispose()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.discovery = discovery
@@ -117,7 +125,7 @@ def create_app(settings=None, *, discovery=None, history=None, responder=None, m
 
     @app.get("/health/live")
     async def live():
-        return {"status": "UP", "unit": "U03"}
+        return {"status": "UP", "unit": "U05" if replies is not None else "U03"}
 
     @app.get("/health/ready")
     def ready():
@@ -125,7 +133,7 @@ def create_app(settings=None, *, discovery=None, history=None, responder=None, m
             healthy = discovery.ready and history.ready()
         except (SQLAlchemyError, ValueError):
             healthy = False
-        return JSONResponse({"status": "UP" if healthy else "DOWN", "unit": "U03"},
+        return JSONResponse({"status": "UP" if healthy else "DOWN", "unit": "U05" if replies is not None else "U03"},
                             status_code=200 if healthy else 503)
 
     @app.get("/metrics", include_in_schema=False)
@@ -230,13 +238,19 @@ def create_app(settings=None, *, discovery=None, history=None, responder=None, m
         if "replay" in started:
             return {"data": started["replay"]}
         try:
-            # A truthful service status, not a fabricated model response. Test-only
-            # responders are injected in-process, never selected by environment.
-            reply = (await run_in_threadpool(responder, started["context"]) if responder else
-                     "Tin nhắn đã được lưu. Tính năng trả lời tự động chưa được bật.")
+            outcome = "unavailable"
+            if replies is not None:
+                reply, outcome = await replies.answer(history, request.state.owner_id, conversation_id, started)
+            else:
+                # Test-only responders are injected in-process, never by environment.
+                reply = (await run_in_threadpool(responder, started["context"]) if responder else
+                         "Tin nhắn đã được lưu. Tính năng trả lời tự động chưa được bật.")
             result = await run_in_threadpool(history.complete_turn, request.state.owner_id,
-                conversation_id, started["turn_id"], started["version"], reply)
+                conversation_id, started["turn_id"], started["version"], reply, outcome)
             return {"data": result}
+        except asyncio.CancelledError:
+            await run_in_threadpool(history.fail_turn, request.state.owner_id, conversation_id, started["turn_id"])
+            raise
         except (HistoryError, UnsafeText):
             await run_in_threadpool(history.fail_turn, request.state.owner_id, conversation_id, started["turn_id"])
             raise

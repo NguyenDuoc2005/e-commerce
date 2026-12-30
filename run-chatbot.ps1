@@ -1,20 +1,24 @@
 <#
 .SYNOPSIS
-Start the local Java backend and U03 chatbot. Does not seed/reset business data or start FE.
+Start the local Java backend and chatbot. Does not seed/reset business data or start FE.
 .EXAMPLE
 powershell -NoProfile -ExecutionPolicy Bypass -File .\run-chatbot.ps1
 .EXAMPLE
 powershell -NoProfile -ExecutionPolicy Bypass -File .\run-chatbot.ps1 -SkipBuild
+.EXAMPLE
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run-chatbot.ps1 -WithClaude
 .NOTES
 Requires Docker Desktop running, Python 3.10+ and JDK 17+. Reuses existing Docker volumes.
 No password prompt: reuses MYSQL_ROOT_PASSWORD from the existing MySQL container.
 On first startup, Docker Compose supplies the project's configured MySQL password.
 Stops owned backend processes before rotating the dedicated chatbot accounts. Runtime
 credentials stay in memory; no .env, credential file, generated command file or SQL log.
+Claude is opt-in. Set ANTHROPIC_API_KEY in the process environment before -WithClaude.
 #>
 [CmdletBinding()]
 param(
     [switch]$SkipBuild,
+    [switch]$WithClaude,
     [ValidateRange(1, 1000000)][int]$DailyMessages = 20,
     [ValidateRange(1, 3600)][int]$TurnLeaseSeconds = 60,
     [ValidateRange(1, 86400)][int]$CleanupIntervalSeconds = 3600,
@@ -166,6 +170,25 @@ function Wait-RunHealth {
 }
 
 try {
+    # Validate paid-provider opt-in before stopping processes or touching infrastructure.
+    $step = 'validating CHATBOT_LLM_ENABLED and Claude environment (ANTHROPIC_API_KEY, LLM_MODEL)'
+    $enableClaude = $WithClaude -or ($env:CHATBOT_LLM_ENABLED -eq 'true')
+    if ($env:CHATBOT_LLM_ENABLED -and $env:CHATBOT_LLM_ENABLED -notin @('true', 'false')) {
+        throw 'CHATBOT_LLM_ENABLED must be true or false.'
+    }
+    if ($enableClaude) {
+        if ([string]::IsNullOrWhiteSpace($env:ANTHROPIC_API_KEY) -or
+                $env:ANTHROPIC_API_KEY.Length -gt 1024 -or $env:ANTHROPIC_API_KEY -match '\s|[^\x00-\x7F]') {
+            throw 'Set ANTHROPIC_API_KEY in this PowerShell process before using -WithClaude.'
+        }
+        if ($env:LLM_PROVIDER -and $env:LLM_PROVIDER -ne 'claude') { throw 'Only Claude is supported.' }
+        if ($env:LLM_MODEL -and $env:LLM_MODEL -notmatch '^claude-[A-Za-z0-9][A-Za-z0-9._-]{0,92}$') {
+            throw 'LLM_MODEL must be a Claude model identifier.'
+        }
+        if ($env:CHATBOT_MAX_TOOL_ROUNDS -and $env:CHATBOT_MAX_TOOL_ROUNDS -notmatch '^[1-5]$') {
+            throw 'CHATBOT_MAX_TOOL_ROUNDS must be between 1 and 5.'
+        }
+    }
     foreach ($path in @($compose, $runScript, $stopScript,
             (Join-Path $localTools 'java.ps1'), (Join-Path $service 'requirements.txt'),
             (Join-Path $service 'alembic.ini'))) {
@@ -293,6 +316,16 @@ SELECT COUNT(*) FROM mysql.role_edges WHERE TO_HOST='%' AND TO_USER IN ('$migrat
     $migrationEnvironment.Clear()
     $migrationPassword = $null
 
+    # Model credentials are added only after pip/migration; never sent to Docker/SQL.
+    $runtimeEnvironment.CHATBOT_LLM_ENABLED = if ($enableClaude) { 'true' } else { 'false' }
+    $runtimeEnvironment.GATEWAY_BASE_URL = 'http://127.0.0.1:8080'
+    if ($enableClaude) {
+        $runtimeEnvironment.ANTHROPIC_API_KEY = $env:ANTHROPIC_API_KEY
+        $runtimeEnvironment.LLM_PROVIDER = 'claude'
+        $runtimeEnvironment.LLM_MODEL = if ($env:LLM_MODEL) { $env:LLM_MODEL } else { 'claude-haiku-5-5' }
+        $runtimeEnvironment.CHATBOT_MAX_TOOL_ROUNDS = if ($env:CHATBOT_MAX_TOOL_ROUNDS) { $env:CHATBOT_MAX_TOOL_ROUNDS } else { '5' }
+    }
+
     $step = 'checking U03 schema and runtime permissions'
     Write-Host 'Checking U03 schema, configuration and runtime-only database grants...'
     $permissionCheck = @'
@@ -349,7 +382,7 @@ except Exception:
     $null = Wait-RunHealth -Uri 'http://127.0.0.1:9200/_cluster/health' `
         -Statuses @('green', 'yellow') -Deadline (Get-Date).AddSeconds($InfrastructureTimeoutSeconds)
 
-    $step = 'starting the Java backend and U03 chatbot'
+    $step = 'starting the Java backend and chatbot'
     foreach ($name in $runtimeEnvironment.Keys) { Set-RunEnvironment $name $runtimeEnvironment[$name] }
     Write-Host 'Starting backend with -WithChatbot -WithNotification and health checks...'
     $runArguments = @{DbHost='127.0.0.1'; DbPort=3307; DbUser='root'; DbPassword=$rootPassword
@@ -369,7 +402,8 @@ except Exception:
         Write-Host "Healthy: $name"
     }
     $chatbotHealth = Wait-RunHealth -Uri 'http://127.0.0.1:8092/health/ready' -Deadline $deadline
-    if ($chatbotHealth.unit -ne 'U03') { throw 'The chatbot is not running U03.' }
+    $expectedUnit = if ($enableClaude) { 'U05' } else { 'U03' }
+    if ($chatbotHealth.unit -ne $expectedUnit) { throw 'The chatbot is not running the requested mode.' }
     $expected = @($health.Keys | Where-Object { $_ -ne 'discovery-server' } | ForEach-Object { $_.ToUpperInvariant() })
     $expected += 'CHATBOT-SERVICE'
     $registered = $false
@@ -388,7 +422,7 @@ except Exception:
     if (-not $registered) { throw 'Required Eureka registrations did not become ready.' }
     Write-Host 'All 12 services are healthy. Waiting 35s for gateway discovery caches...'
     Start-Sleep -Seconds 35
-    Write-Host 'READY: backend + U03 chatbot. Gateway http://localhost:8080; chatbot http://127.0.0.1:8092'
+    Write-Host "READY: backend + $expectedUnit chatbot. Gateway http://localhost:8080; chatbot http://127.0.0.1:8092"
     Write-Host 'No demo data was seeded. Frontend is started separately with npm run dev in FE/.'
 } catch {
     # Do not emit native stderr, SQL, an exception dump or bound parameter values.

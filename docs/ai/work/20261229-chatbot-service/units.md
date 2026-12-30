@@ -6,7 +6,9 @@ U01 đã được chủ dự án tự thử và duyệt, trạng thái `DONE` tr
 U02 đã được chủ dự án tự thử và duyệt kết quả, xem [hồ sơ U02](work.md#construction-u02).
 U03 đã được chủ dự án duyệt kết quả tại [hồ sơ U03](work.md#construction-u03).
 U04 đã được chủ dự án duyệt kết quả, xem [hồ sơ U04](work.md#construction-u04).
-Các unit từ U05 trở đi vẫn là kế hoạch. Marker `boundary`, `history`, `limits`, `adapters` và cờ
+U04 đã commit riêng `b2fd07f`. U05 đã được chủ dự án duyệt và yêu cầu commit riêng;
+xem [hồ sơ U05](work.md#construction-u05). Từ U06 trở đi vẫn là kế hoạch.
+Marker `boundary`, `history`, `limits`, `adapters`, `products` và cờ
 `-WithChatbot` đã có. Mỗi unit phải kiểm được bằng dữ liệu giả hoặc hạ tầng test riêng.
 Không cần tài khoản LLM trả phí để nghiệm thu CI.
 

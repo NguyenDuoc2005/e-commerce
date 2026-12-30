@@ -56,12 +56,17 @@ function Start-ChatbotU01Process {
             'SECURITY_GATEWAY_TOKEN', 'CHATBOT_HOST', 'CHATBOT_PORT',
             'EUREKA_DEFAULT_ZONE', 'CHATBOT_DB_HOST', 'CHATBOT_DB_PORT',
             'CHATBOT_DB_NAME', 'CHATBOT_DB_USER', 'CHATBOT_DB_PASSWORD',
-            'CHATBOT_DAILY_MESSAGES', 'CHATBOT_TURN_LEASE_SECONDS', 'CHATBOT_CLEANUP_INTERVAL_SECONDS')) {
+            'CHATBOT_DAILY_MESSAGES', 'CHATBOT_TURN_LEASE_SECONDS', 'CHATBOT_CLEANUP_INTERVAL_SECONDS',
+            'CHATBOT_LLM_ENABLED', 'GATEWAY_BASE_URL', 'LLM_PROVIDER', 'LLM_MODEL',
+            'CHATBOT_MAX_TOOL_ROUNDS')) {
         $value = [Environment]::GetEnvironmentVariable($name, 'Process')
         if ($null -ne $value) { $inherited[$name] = $value }
     }
     $startInfo.EnvironmentVariables.Clear()
     foreach ($name in $inherited.Keys) { $startInfo.EnvironmentVariables[$name] = $inherited[$name] }
+    if ($env:CHATBOT_LLM_ENABLED -eq 'true') {
+        $startInfo.EnvironmentVariables['ANTHROPIC_API_KEY'] = $env:ANTHROPIC_API_KEY
+    }
     $startInfo.EnvironmentVariables['CHATBOT_INSTANCE_ID'] = $instanceUuid
     $process = [System.Diagnostics.Process]::Start($startInfo)
     $metadata = @{

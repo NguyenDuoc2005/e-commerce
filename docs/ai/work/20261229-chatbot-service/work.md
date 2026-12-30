@@ -1,6 +1,80 @@
 # Chatbot cho người mua · Hồ sơ AI-DLC
 
-**U01–U04 đã duyệt · U04 `DONE`, chuẩn bị commit riêng theo yêu cầu**
+**U01–U05 đã duyệt · U05 `DONE`, commit riêng theo yêu cầu chủ dự án**
+
+## Construction U05
+
+Quyền: chủ dự án giao triển khai chỉ U05 theo units.md sau khi commit U04;
+test LLM/HTTP giả, không API hãng thật, không chạy stack hoặc đổi dữ liệu local.
+Không làm FE/U06, order, SSE, migration hay provider mới. U04 đã commit riêng `b2fd07f`.
+
+| AC | Kết quả cần chứng minh |
+|---|---|
+| U05-01 | Schema đúng sáu trường; query thực gửi đúng, size=5, tối đa hai trang, giữ cursor/filter, không fallback API cũ. |
+| U05-02 | Shop APPROVED; cùng SKU ACTIVE khớp màu/cỡ/Decimal/quantity; không dùng giá chỉ mục, không coi thiếu bằng 0. |
+| U05-03 | Phân biệt empty/unavailable/denied; không đọc tiếp để che lỗi, tối đa một retry GET an toàn trong hạn. |
+| U05-04 | Giảm thiểu/lọc dữ liệu, bỏ mô tả/HTML/tên chèn lệnh; câu trả lời giá/tồn dựng từ nguồn đã kiểm trong lượt, không dùng số model tự bịa. |
+| U05-05 | POST nối core/guard/lịch sử; replay không gọi lại, owner/quota/lease/xóa giữ nguyên, lỗi không ghi reply dở. |
+| U05-06 | Bật Claude tường minh, key chỉ qua môi trường; runner chuyển đủ cấu hình, fail sớm khi thiếu key, hướng dẫn chat API thật. |
+
+Phương án trong thiết kế đã được giao: public GET qua gateway cố định, không gửi Bearer
+buyer hoặc identity đến catalog/seller/model. Mỗi lượt có registry riêng và xác minh lại.
+Server dựng câu trả lời sản phẩm từ kết quả đã xác minh; không công bố văn bản nghiệp vụ
+tự do từ model. Chưa có tool thì hỏi rõ nhu cầu, tránh biến lời model thành giá/tồn giả.
+Thêm cờ CHATBOT_LLM_ENABLED mặc định false để giữ cách chạy U03, không đòi key khi tắt.
+Không đổi API Java hoặc schema DB; chỉ mở kết quả final/empty/unavailable cho JSON POST
+hiện có. Lỗi provider vẫn 503, lỗi quyền dừng lượt. Kết quả tích hợp thật chưa xác minh.
+
+### Kết quả U05 ngày 30/12/2026
+
+| AC | Bằng chứng và kết quả |
+|---|---|
+| U05-01 | **PASS offline** `test_products.py`: query thực ở MockTransport, sáu trường đóng, từ chối ID/URL/header/page/size/cursor lạ; Unicode/trim/min/max/sort, sizeValue khác size. Hai trang giữ nguyên query/cursor, khử ID trùng, không trang 3 hoặc API fallback. |
+| U05-02 | **PASS offline** shop APPROVED, các trạng thái còn lại/thiếu shop bị loại; detail khớp IDs/ACTIVE; cùng SKU màu/cỡ/Decimal/quantity. Giữ chính xác chuỗi tiền, kiểm biên inclusive/dưới/trên, khác SKU không ghép. Tồn 0 chỉ khi hỏi tồn cụ thể; thiếu/sai kiểu là unavailable, không thành 0. Giá chỉ mục 590000/tồn 999 không thay giá detail 650000/tồn 3. |
+| U05-03 | **PASS offline** empty có thông báo giới hạn ứng viên; batch timeout, search/shop/detail 503, detail 400/404, redirect, JSON hỏng/trùng khóa/quá byte, cursor hỏng → unavailable. Retry GET tối đa một lần, cùng query, Retry-After không vượt hạn; 401/403 dừng toàn lượt. Kết quả đã xác minh có thể giữ khi ứng viên khác lỗi; không mở trang sau để che lỗi. Model cũng không được tìm rộng truy vấn sau empty/unavailable. |
+| U05-04 | **PASS trên fixture** chỉ tên/màu/cỡ/giá string/quantity ra model. Bỏ raw description, HTML, URL, tên nghi chèn lệnh, identity/cursor. SDK thật với hai transport giả kiểm payload và tool_result ID. Model cố bịa giá 1/tồn 999 không được công bố hoặc lưu; server dựng trả lời từ nguồn lượt hiện tại. Lọc SĐT trước model/DB/output, câu hỏi tiếp giữ context và xác minh tồn lại từ 3 về 0. Không suy ra chất lượng NLU thật từ fixture. |
+| U05-05 | **PASS SQLite/ASGI** POST thật với FakeModel hoặc SDK+MockTransport, lưu/phát lại outcome; replay không gọi hãng/GET/quota lần nữa. Buyer khác, quota, delete và mất lease chặn trước tool/reply. Provider lỗi, tool lạ hoặc multi-call không có reply dở; usage biết quyết toán một lần, thiếu usage giữ dự trù. 223 test U01–U04 hồi quy đạt. |
+| U05-06 | **PASS cấu hình/offline; lifecycle thật chưa xác minh** flag mặc định false không cần key; true thiếu key lỗi cấu hình trước bind. Factory bật theo cờ, health không gọi hãng. Root script thêm WithClaude, kiểm key sớm, thêm key sau pip/migration vào runtime/preflight; helper chuyển cờ/model/key có điều kiện. PowerShell parser 3 file đạt và diff/source đã review; chưa chạy root script để xoay DB/bật stack. [Hướng dẫn nhập key và chat API](../../../../backend-microservice/chatbot-service/README.md#chat-thử-với-claude-thật-tự-chạy). |
+
+Lệnh tại gốc repo:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File backend-microservice/dev.ps1 test -Suite chatbot
+python -B -m unittest discover -s backend-microservice/tools/tests -p 'test_*.py'
+python -B docs/ai/check_docs.py
+python -B -m unittest discover -s docs/ai/tests -p 'test_*.py'
+git diff --check
+```
+
+Kết quả: **318 passed** (95 products, 223 hồi quy); 14 tooling và 21 docs test đạt.
+Pip check không có dependency hỏng; Python AST/UTF-8 22 file đạt. PowerShell AST parser
+đạt cho run-chatbot.ps1/chatbot-runner.ps1/dev.ps1, không thực thi stack. Một warning
+deprecation OpenTelemetry từ dependency vẫn còn. Không có real HTTP transport attempt;
+fixture chặn cả httpx/httpx2 và socket ngoài loopback. Không key thật hoặc API trả phí.
+
+Review P0/P1 đã sửa: ban đầu hạn 3 giây tool tính trước model, có thể hết hạn khi LLM
+trả chậm; đã chuyển bắt đầu tại dispatch và thêm clock regression không sleep. Schema
+seller đối chiếu enum thật DRAFT/PENDING_APPROVAL/APPROVED/REJECTED/SUSPENDED/CLOSED.
+Không đổi Java/FE/migration/requirements, không đọc DB service khác, không thêm tool
+ghi, không gửi Bearer buyer ra catalog/hãng. Chỉ core thêm giữ mã ProviderError từ tool
+để lỗi quyền dừng đúng luồng; không mở provider, SSE, order hoặc U06.
+
+**Giới hạn/chưa xác minh:** stack local hoàn chỉnh, MySQL/gateway/Eureka/catalog/seller
+thật, key/quyền model Claude, độ trễ/tải/PIT, hiểu ý định tiếng Việt ngoài fixture và
+toàn bộ bộ VN01–VN30 của U06. Bóc màu/cỡ/giá tại server là hữu hạn; câu mơ hồ/mismatch
+hỏi lại. Model hiện chọn tool/args; phản hồi nghiệp vụ là mẫu nguồn đã kiểm, không phải
+văn bản tư vấn tự do từ model. Health UP không chứng minh key hoặc model hợp lệ.
+Không có UI chatbot trước U06. Không chạy stack, migrate, seed/reset hoặc gọi API thật.
+
+**Vận hành/hoàn tác:** LLM opt-in, GATEWAY_BASE_URL cố định chỉ origin; core trần 30s,
+tool 3s tính từ dispatch, GET connect 1s/đọc tối đa 3s, tối đa 256000 byte. Tắt cờ
+CHATBOT_LLM_ENABLED rồi restart để trở lại U03; giữ schema 002/dữ liệu/quota. Không
+downgrade DB. Có thể review code/test U05; chưa duyệt kết quả/phát hành và chưa commit.
+U04 đã commit riêng trước khi viết U05. Dừng tại U05, không sang U06.
+
+**Duyệt U05 ngày 30/12/2026:** chủ dự án yêu cầu commit riêng U05 như các unit trước,
+sau đó triển khai chỉ U06 với LLM giả. Ghi nhận duyệt phạm vi code/offline đã bàn giao;
+các giới hạn tích hợp thật nêu trên vẫn chưa xác minh, không suy ra quyền phát hành.
 
 Ngày 29/12/2026 · Mốc khảo sát ban đầu `02237c4` · Phạm vi duyệt ban đầu là tài liệu
 và skill. Quyền triển khai U01 và mốc nguồn hiện tại được ghi ở cuối hồ sơ.

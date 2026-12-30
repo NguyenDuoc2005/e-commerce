@@ -9,7 +9,10 @@ U03 bổ sung marker `limits`, migration 002, quota/token/lease/cleanup với cl
 và bài `tests/integration_u03.py` trên MySQL/gateway/Eureka riêng; bằng chứng tại
 [hồ sơ U03](work.md#construction-u03). U04 có marker `adapters`, SDK Claude thật với
 MockTransport và FakeModel/guard trong process; không gọi API model. Xem
-[hồ sơ U04](work.md#construction-u04). Các nhóm từ U05 trở đi vẫn là kế hoạch [Construction](units.md).
+[hồ sơ U04](work.md#construction-u04). U05 có marker `products`: fake model và SDK thật
+với MockTransport cho cả hãng/gateway, POST FastAPI thật cùng migration SQLite. Xem
+[hồ sơ U05](work.md#construction-u05); chưa gọi Claude/stack/MySQL/gateway thật cho U05.
+Từ U06 trở đi vẫn là kế hoạch [Construction](units.md).
 
 ## Cách dựng phép thử
 

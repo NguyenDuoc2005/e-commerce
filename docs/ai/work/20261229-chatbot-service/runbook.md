@@ -7,10 +7,11 @@ lease turn/job, token ledger, cleanup và metric, tiếp tục giữ lọc/owner
 Xem [cách chạy U03](../../../../backend-microservice/chatbot-service/README.md).
 Fixture U01 đã gỡ, startup từ chối nếu còn bật `CHATBOT_U01_FIXTURE_ENABLED=true`.
 Migration chạy tường minh trước khi start. Runner chỉ kiểm đúng schema rồi mới chạy.
-Chưa có lời gọi LLM, tool, UI hoặc SSE; các phần đó vẫn thuộc unit sau.
-U03 đã được duyệt. U04 có thư viện core/adapter Claude, chưa ghép vào HTTP API hoặc
-lifespan. Vì thế runtime/health và DB vẫn là U03/schema 002; không cần migrate mới,
-không tự chuyển traffic sang model. Test bằng MockTransport và model giả theo README.
+U01–U04 đã duyệt, U04 commit `b2fd07f`. U05 ghép core/Claude/search_products vào JSON
+POST nhưng mặc định tắt. CHATBOT_LLM_ENABLED=true bắt buộc key; không có key thoát
+trước bind. Health U05 khi bật, U03 khi tắt; DB vẫn schema 002, không migration mới.
+Chưa có UI, SSE hay tool order. Xem [cách chat thử](../../../../backend-microservice/chatbot-service/README.md#chat-thử-với-claude-thật-tự-chạy)
+và [bằng chứng offline U05](work.md#construction-u05). Chưa chạy stack/model thật trong U05.
 Route U01 được quản lý bởi [ChatbotRouteConfig](../../../../backend-microservice/api-gateway/src/main/java/com/ecommerce/gateway/config/ChatbotRouteConfig.java)
 với `CHATBOT_ENABLED=true`, độc lập với danh sách route YAML. Các bước trong bảng dưới
 về LLM và chi phí chỉ áp dụng khi triển khai unit tương ứng. Với U03, chuẩn bị DB
@@ -25,6 +26,7 @@ Khi có nhiệm vụ code, dùng làm cơ sở cho `.env.example` với mọi b�
 
 ```dotenv
 CHATBOT_PORT=8092
+CHATBOT_LLM_ENABLED=false
 GATEWAY_BASE_URL=http://127.0.0.1:8080
 EUREKA_DEFAULT_ZONE=http://127.0.0.1:8761/eureka
 SECURITY_GATEWAY_TOKEN=
@@ -46,10 +48,18 @@ CHATBOT_MAX_OUTPUT_TOKENS=512
 CHATBOT_TURN_TIMEOUT_SECONDS=30
 ```
 
-U03 chỉ đọc cấu hình gateway/DB/Eureka, `CHATBOT_DAILY_MESSAGES`,
+Khi tắt LLM chỉ cần cấu hình gateway/DB/Eureka, `CHATBOT_DAILY_MESSAGES`,
 `CHATBOT_TURN_LEASE_SECONDS` và `CHATBOT_CLEANUP_INTERVAL_SECONDS`. Quota ngày cố định
-UTC+7 (`Asia/Ho_Chi_Minh`), không nhận timezone tùy ý. Các biến LLM/tool/context/timeout
-khác trong mẫu là kế hoạch cho unit sau, chưa dùng để mở model hay tool.
+UTC+7 (`Asia/Ho_Chi_Minh`), không nhận timezone tùy ý. U05 đọc CHATBOT_LLM_ENABLED,
+GATEWAY_BASE_URL, LLM_PROVIDER/LLM_MODEL, ANTHROPIC_API_KEY và CHATBOT_MAX_TOOL_ROUNDS.
+Ba biến context/output/timeout trong mẫu vẫn là kế hoạch; hiện core dùng trần cố định
+8192/512/30 giây. Không suy ra có thể tăng trần bằng môi trường. Tool hạn 3 giây.
+
+Root `run-chatbot.ps1 -WithClaude` đọc key có sẵn trong môi trường, kiểm trước khi
+dừng stack/đổi DB, không ghi key vào file/log. Không cần sửa script thủ công. Native
+Docker/SQL/pip bỏ key; sau migration mới thêm vào runtime/preflight Python. Helper
+chatbot-runner chuyển đủ cờ/model/key và chỉ chuyển key khi bật LLM. Không tự gọi hãng
+để health check. Tắt cờ và restart để quay về thông báo U03, giữ DB/quota/lịch sử.
 
 Trước khi chuyển từ U02, dừng chatbot cũ, backup DB theo quy trình môi trường rồi
 chạy `alembic upgrade head` bằng account DDL riêng. Schema 002 backfill quota theo

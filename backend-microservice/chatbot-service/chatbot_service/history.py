@@ -198,7 +198,9 @@ class HistoryStore:
         self.metrics.add("chatbot_usage_unknown_total", unknown)
         return result
 
-    def complete_turn(self, owner, identifier, turn_id, version, reply):
+    def complete_turn(self, owner, identifier, turn_id, version, reply, outcome="unavailable"):
+        if outcome not in {"final", "empty", "unavailable"}:
+            raise HistoryError(422, "INVALID_OUTCOME")
         filtered = redact(reply)
         with self.engine.begin() as connection:
             row = self.scope(connection, owner, identifier, lock=True)
@@ -226,10 +228,10 @@ class HistoryStore:
                       "seq": seq, "role": "assistant", "filtered_text": filtered, "created_at": now}
             connection.execute(insert(message).values(**result))
             connection.execute(update(turn).where(turn.c.id == turn_id).values(
-                state="complete", completed_at=now, outcome="unavailable"))
+                state="complete", completed_at=now, outcome=outcome))
             unknown = self.finish_usage(connection, active)
             response = {"turnId": turn_id, "message": public_message(result),
-                        "outcome": "unavailable", "remainingToday": active["remaining_today"]}
+                        "outcome": outcome, "remainingToday": active["remaining_today"]}
         if unknown:
             self.metrics.add("chatbot_usage_unknown_total")
         return response

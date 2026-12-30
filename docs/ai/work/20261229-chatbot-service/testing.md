@@ -7,7 +7,9 @@ với cùng migration 001 trên SQLite, cùng bài tích hợp MySQL/Eureka/gate
 trên môi trường thử riêng, xem [hồ sơ U02](work.md#construction-u02).
 U03 bổ sung marker `limits`, migration 002, quota/token/lease/cleanup với clock giả
 và bài `tests/integration_u03.py` trên MySQL/gateway/Eureka riêng; bằng chứng tại
-[hồ sơ U03](work.md#construction-u03). Các nhóm từ U04 trở đi vẫn là kế hoạch [Construction](units.md).
+[hồ sơ U03](work.md#construction-u03). U04 có marker `adapters`, SDK Claude thật với
+MockTransport và FakeModel/guard trong process; không gọi API model. Xem
+[hồ sơ U04](work.md#construction-u04). Các nhóm từ U05 trở đi vẫn là kế hoạch [Construction](units.md).
 
 ## Cách dựng phép thử
 

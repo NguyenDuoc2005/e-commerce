@@ -81,7 +81,7 @@ switch ($Command) {
                 $executable = Join-Path $PSScriptRoot 'chatbot-service\.venv\Scripts\python.exe'
                 $arguments += @('-m', 'pytest', (Join-Path $PSScriptRoot 'chatbot-service\tests'),
                     '-c', (Join-Path $PSScriptRoot 'chatbot-service\pyproject.toml'), '-q', '--strict-markers',
-                    '-m', '(boundary or history or limits) and not integration and not live')
+                    '-m', '(boundary or history or limits or adapters) and not integration and not live')
             }
             'chatbot-mysql' {
                 $workingDirectory = Join-Path $PSScriptRoot 'chatbot-service'

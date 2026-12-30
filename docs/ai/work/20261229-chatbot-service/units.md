@@ -4,8 +4,9 @@
 
 U01 đã được chủ dự án tự thử và duyệt, trạng thái `DONE` trong [hồ sơ](work.md#construction-u01).
 U02 đã được chủ dự án tự thử và duyệt kết quả, xem [hồ sơ U02](work.md#construction-u02).
-U03 đã triển khai và kiểm chứng, chờ duyệt kết quả tại [hồ sơ U03](work.md#construction-u03).
-Các unit từ U04 trở đi vẫn là kế hoạch. Marker `boundary`, `history`, `limits` và cờ
+U03 đã được chủ dự án duyệt kết quả tại [hồ sơ U03](work.md#construction-u03).
+U04 đã được chủ dự án duyệt kết quả, xem [hồ sơ U04](work.md#construction-u04).
+Các unit từ U05 trở đi vẫn là kế hoạch. Marker `boundary`, `history`, `limits`, `adapters` và cờ
 `-WithChatbot` đã có. Mỗi unit phải kiểm được bằng dữ liệu giả hoặc hạ tầng test riêng.
 Không cần tài khoản LLM trả phí để nghiệm thu CI.
 

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from ipaddress import ip_address
 import os
+import re
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
@@ -67,4 +68,36 @@ class Settings:
             if not raw.isascii() or not raw.isdigit() or len(raw) > 7 or not 1 <= int(raw) <= maximum:
                 raise ConfigurationError(name + " must be a positive integer within its supported range")
             limits[field_name] = int(raw)
+        # U04 validates the selected provider/model but does not activate model I/O.
+        # The adapter factory requires its key when explicitly constructed (U05 wiring).
+        ModelSettings.from_env(require_key=False)
         return cls(token, port, host, url, instance_uuid, **limits)
+
+
+@dataclass(frozen=True)
+class ModelSettings:
+    provider: str = "claude"
+    model: str = "claude-haiku-5-5"
+    api_key: str | None = field(default=None, repr=False)
+    max_tool_rounds: int = 5
+
+    def validate(self, *, require_key=True):
+        if self.provider != "claude":
+            raise ConfigurationError("LLM_PROVIDER is not supported in U04")
+        if not isinstance(self.model, str) or not re.fullmatch(r"claude-[A-Za-z0-9][A-Za-z0-9._-]{0,92}", self.model):
+            raise ConfigurationError("LLM_MODEL must be a Claude model identifier")
+        if (type(self.max_tool_rounds) is not int or not 1 <= self.max_tool_rounds <= 5):
+            raise ConfigurationError("CHATBOT_MAX_TOOL_ROUNDS must be between 1 and 5")
+        if require_key and (not isinstance(self.api_key, str) or not self.api_key
+                or not self.api_key.isascii() or any(c.isspace() for c in self.api_key) or len(self.api_key) > 1024):
+            raise ConfigurationError("ANTHROPIC_API_KEY is required to construct the Claude adapter")
+        return self
+
+    @classmethod
+    def from_env(cls, *, require_key=True):
+        raw = os.environ.get("CHATBOT_MAX_TOOL_ROUNDS", "5")
+        if not raw.isascii() or not raw.isdigit() or len(raw) != 1:
+            raise ConfigurationError("CHATBOT_MAX_TOOL_ROUNDS must be between 1 and 5")
+        return cls(os.environ.get("LLM_PROVIDER", "claude"),
+                   os.environ.get("LLM_MODEL", "claude-haiku-5-5"),
+                   os.environ.get("ANTHROPIC_API_KEY"), int(raw)).validate(require_key=require_key)

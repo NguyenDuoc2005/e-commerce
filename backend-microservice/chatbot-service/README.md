@@ -1,10 +1,13 @@
-# chatbot-service · U03
+# chatbot-service · U03 HTTP và thư viện U04
 
 U01 đã được duyệt và commit riêng tại `5d9975d`. U02 lưu lịch sử thật trong MySQL
 `ecommerce_chatbot`, có migration 001, kiểm owner, phân trang và xóa. U02 đã duyệt và
 commit riêng tại `b330674`. U03 thêm migration 002, quota, lease, token ledger, job dọn
 và metric; chưa bật LLM, tool, UI hoặc SSE. Fixture U01 đã gỡ.
 Nếu còn đặt `CHATBOT_U01_FIXTURE_ENABLED=true` thì startup từ chối để tránh chạy nhầm.
+U03 đã được chủ dự án duyệt. U04 bổ sung core/adapter Claude trong `chatbot_service/llm/`,
+kiểm bằng model/transport giả. Chưa nối model vào API gửi tin, chưa thêm tool nghiệp
+vụ, UI hay SSE. Endpoint U03 tiếp tục trả thông báo dịch vụ như trước; health vẫn ghi U03.
 
 ## Cài dependency và kiểm thử offline
 
@@ -13,12 +16,60 @@ Dùng Python 3.10 trở lên. Từ thư mục `backend-microservice/chatbot-serv
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -B -m pytest -q -m "(boundary or history or limits) and not integration and not live"
+.\.venv\Scripts\python.exe -B -m pytest -q -m "not integration and not live"
 ```
 
 Bộ test offline dùng SQLite trong bộ nhớ với foreign key bật và cùng migration Alembic.
 Không gọi Docker, DB đang chạy hoặc LLM. `requirements.txt` khóa cả dependency chạy,
 driver và migration. `requirements-dev.txt` thêm công cụ test.
+
+## Core và Claude U04
+
+```powershell
+.\.venv\Scripts\python.exe -B -m pytest -q --strict-markers -m "adapters and not integration and not live"
+```
+
+SDK `anthropic==2.25.0` cùng dependency bắc cầu được khóa trong requirements. SDK này
+dùng `httpx2`; fixture chặn cả transport thật của httpx và httpx2, kiểm ở teardown để
+không bị SDK nuốt lỗi mạng. Chỉ MockTransport được dùng với key tổng hợp, không cần
+account/key thật, không gọi API model và không tính phí.
+
+Interface trung lập gồm ModelRequest, ModelReply, ModelEvent, ToolCall/ToolResult và
+Usage. Core không nhập SDK hoặc client nghiệp vụ. Registry tool rỗng mặc định; tool
+trong test là callback tổng hợp trong RAM. Không có search_products hay API order.
+FakeModel chỉ inject trong process, không có biến môi trường bật fake cho production.
+
+ModelSettings mặc định `LLM_PROVIDER=claude`, `LLM_MODEL=claude-haiku-5-5`,
+`CHATBOT_MAX_TOOL_ROUNDS=5` (1–5). Provider chưa hỗ trợ/model sai bị từ chối trước bind.
+`ANTHROPIC_API_KEY` chỉ bắt buộc khi gọi factory tạo adapter; U04 chưa tạo adapter từ
+lifespan hoặc API U03. Không sửa `.env`/runner để mở model trong unit này. Factory
+không fallback OpenAI, không đọc profile credential thay cho key và không cho custom
+headers. URL hãng cố định; tắt proxy môi trường, redirect và retry SDK.
+
+Core yêu cầu guard của turn đã được U03 tiếp nhận: kiểm owner/lease trước mỗi lần
+model/tool và trước kết thúc, giữ trước ngân sách tối đa của lượt, quyết toán đúng một
+lần khi usage đầy đủ. Usage thiếu hoặc lỗi không rõ kết quả giữ dự trù tới hết ngày;
+không hoàn suất tin đã commit. Guard không tự tạo turn hoặc ghi câu trả lời; ghép API
+và lưu phản hồi là U05. Model giả kiểm riêng xóa hội thoại, hết lease và hủy giữa chừng.
+
+Mỗi lượt tối đa 5 lần thực thi tool, 1 call/vòng và 6 request. Không tự retry. Lần
+tổng hợp cuối bỏ tools/tool_choice; nhiều call hoặc call lặp/lạ bị chặn trước dispatch.
+Adapter kiểm JSON và ghép stream tới message_stop; không chạy JSON dở, không phát
+text/tool_ready khi phản hồi chưa kết thúc hợp lệ. ModelEvent là interface nội bộ,
+không phải endpoint SSE U08. Cờ disable_parallel_tool_use nằm trong tool_choice auto
+ở mọi request có tool, được kiểm trên JSON SDK thực gửi tới transport giả.
+
+Context chỉ bỏ cặp user/assistant cũ hoàn chỉnh; giữ câu mới và toàn bộ tool chain
+đang chạy. Budget trước gửi dùng số byte UTF-8 cộng overhead, là ước lượng bảo thủ,
+chưa đối chiếu tokenizer hãng. Per-call tối đa 8192 input/512 output, tối đa 30 giây
+toàn lượt; core hủy I/O khi hết hạn. Nội dung mới/history/tool/output được lọc lại,
+giữ phần câu không nhạy cảm. Raw SDK/tool chỉ ở RAM, không đưa vào DB/log. Cảnh báo
+serializer có thể chứa payload bị tắt; validator của adapter/core vẫn kiểm độc lập.
+
+Usage Claude cộng raw input + cache read + cache write đúng một lần để thành tổng
+input; delta stream lấy giá trị cuối từng trường thay vì cộng các giá trị tích lũy.
+Kiểm thử không chứng minh chất lượng hiểu nghĩa, độ đúng dữ kiện của model thật,
+quyền dùng model/key thực tế hoặc hiệu quả tokenizer. Các phép thử đó chưa thực hiện.
 
 ## Chuẩn bị DB riêng
 

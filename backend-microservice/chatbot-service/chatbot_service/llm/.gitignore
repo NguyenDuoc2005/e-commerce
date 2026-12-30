@@ -1,0 +1,2 @@
+# The repository's crash-dump pattern core.* must not hide this Python source.
+!core.py

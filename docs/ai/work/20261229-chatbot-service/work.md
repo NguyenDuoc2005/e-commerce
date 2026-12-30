@@ -1,6 +1,6 @@
 # Chatbot cho người mua · Hồ sơ AI-DLC
 
-**U01–U02 đã duyệt và commit · U03 `AWAITING_REVIEW` kết quả · Chỉ U03**
+**U01–U04 đã duyệt · U04 `DONE`, chuẩn bị commit riêng theo yêu cầu**
 
 Ngày 29/12/2026 · Mốc khảo sát ban đầu `02237c4` · Phạm vi duyệt ban đầu là tài liệu
 và skill. Quyền triển khai U01 và mốc nguồn hiện tại được ghi ở cuối hồ sơ.
@@ -558,3 +558,86 @@ không commit trước đó, không cấp quyền deploy hoặc triển khai U04
 tại `b330674`. Kiểm lại trước commit: 122 test offline và pip check đạt; giữ bằng chứng
 integration MySQL/gateway đã ghi, không chạy lại stack hoặc migrate DB để commit.
 Chưa có xác nhận người dùng tự thử/duyệt U03, nên giữ `AWAITING_REVIEW` kết quả.
+
+**Duyệt U03 và giao U04.** Chủ dự án yêu cầu đánh dấu U03 đã duyệt trong work/units,
+rồi làm chỉ U04 đúng units.md, dùng LLM giả, không gọi API thật, chưa commit và không
+sang U05. U03 là `DONE`, đã duyệt kết quả; mã U03/tooling hiện ở `586d9f6`. Quyết định
+mới thay trạng thái chờ duyệt ở các đoạn lịch sử trước, không cấp quyền phát hành.
+
+## Construction U04
+
+Mốc bắt đầu `586d9f6`, working tree và index sạch. Dùng skill chatbot-service và
+chatbot-evaluation; đối chiếu ADR-02/03, T05/T06 Claude và T09. Quyền triển khai do
+chủ dự án cấp trực tiếp trong yêu cầu U04. Không tự mở API model, tool sản phẩm,
+OpenAI, FE, SSE hoặc migration mới. API lịch sử/quota U03 vẫn chạy như cũ; việc ghép
+API gửi tin với model và tool nghiệp vụ thuộc U05.
+
+Phương án: hợp đồng trung lập, core điều phối với tool registry rỗng mặc định; test
+inject tool tổng hợp và LLM giả. Adapter Claude riêng khóa anthropic 2.25.0, tắt retry
+SDK và parallel tool use, kiểm request JSON thực ở transport giả, gom stream xong
+mới parse/dispatch. Giới hạn 5 vòng tool, 1 call/vòng và 6 request kể cả tổng hợp cuối;
+lần tổng hợp cuối không khai báo tools/tool_choice. Bộ lọc U02 dùng trước/sau mỗi
+đường dữ liệu, không đưa SDK type vào core hoặc lưu raw tool. U03 ledger được ghép
+qua guard nội bộ trước I/O, chưa thêm đường HTTP gọi LLM. Không dùng key thật.
+
+| AC U04 | Kết quả cần chứng minh |
+|---|---|
+| U04-01 | Interface chung, LLM giả; SDK Claude và dependency khóa; provider/model/key sai bị từ chối an toàn, không fallback. |
+| U04-02 | JSON và stream qua SDK thật/transport giả có cờ tắt parallel đúng vị trí ở mọi lần gọi có tool; tổng hợp cuối không tool/tool_choice; retry SDK bằng 0. |
+| U04-03 | Chờ kết thúc hợp lệ, tool_result đúng call ID; JSON/schema/ID hỏng, multi-call và stream dở không thực thi tool. Usage tích lũy không cộng trùng, thiếu usage không coi miễn phí. |
+| U04-04 | Tối đa 5 vòng/1 call mỗi vòng/6 lần gửi, chặn vòng 6, call ID/tên+tham số lặp, tool lạ; kiểm deadline/hủy và lỗi provider. |
+| U04-05 | Lọc câu/historic/tool/output, giữ ngữ cảnh câu nối tiếp; prompt injection không đổi registry/quyền; không lộ key/raw body trong log/lỗi. |
+| U04-06 | Guard U03 kiểm owner/lease/quota, reserve/settle/unknown và không ghi trả lời khi xóa/hết lease; hồi quy U01–U03 đạt, không mở POST gọi model hoặc tool U05. |
+
+### Kết quả U04 và ghi nhận duyệt
+
+Chủ dự án xác nhận “Tôi duyệt U04”, yêu cầu đánh dấu và commit riêng U04 trước khi
+giao U05. U04 là `DONE`, đã duyệt kết quả. Không suy từ quyền này ra quyền gọi API thật
+hoặc phát hành. Các giới hạn kiểm chứng bên dưới vẫn giữ nguyên.
+
+| AC U04 | Kết quả đã quan sát |
+|---|---|
+| U04-01 | **PASS** Interface trung lập, FakeModel inject trong process; anthropic 2.25.0 và bảy dependency bổ sung được pin. Provider/model/key sai bị chặn, OpenAI không triển khai, không fallback. Key chỉ bắt buộc khi tạo adapter; API U03 chưa bật model. |
+| U04-02 | **PASS** SDK thật với httpx2.MockTransport: JSON/stream, mọi request có tool đặt tool_choice auto + disable_parallel_tool_use=true, lần cuối bỏ tools/tool_choice. Retry SDK=0, không redirect/proxy, origin cố định, header chỉ dùng key fixture. |
+| U04-03 | **PASS** Stream bị cắt/sai JSON/ID/multi-call không dispatch; đợi message_stop, giữ thứ tự block và tool_result đúng ID. Usage cumulative lấy giá trị cuối, cache cộng một lần; missing usage giữ dự trù. |
+| U04-04 | **PASS** 5 vòng, 1 call/vòng, 6 request; chặn vòng 6, call ID/signature lặp, tool lạ và schema mở. Kiểm deadline, hủy, timeout/network/429/5xx, lỗi key/model; không retry hoặc đổi hãng. |
+| U04-05 | **PASS trong fixture** Lọc input/history/tool/output, giữ giá/cỡ/câu nối tiếp. Chặn chuỗi nhạy cảm chia qua các trường và lịch sử/tool/reply, trường PII và metadata quyền. Registry không đổi theo prompt, không thực thi URL/tool lạ. Log/lỗi/warning không chứa key/payload fixture. Không suy ra hiểu nghĩa hoặc grounding model thật từ fixture. |
+| U04-06 | **PASS trên SQLite test** Guard U03 kiểm owner/lease, reserve/settle/unknown; xóa hoặc mất lease chặn kết quả muộn, lỗi/hủy giữ suất, không ghi reply dở. 122 test U01–U03 hồi quy đạt; API hiện có vẫn trả trạng thái dịch vụ, không gọi model. |
+
+Lệnh thực tế tại chatbot-service:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m pytest -q --strict-markers -m 'not integration and not live' --tb=short
+.\.venv\Scripts\python.exe -B -m pip check
+```
+
+Tại root cũng chạy `dev.ps1 test -Suite chatbot`: **223 passed**, gồm **101 U04** và
+122 hồi quy. Test chặn HTTP thật ở cả httpx/httpx2 và kiểm attempt tại teardown để SDK
+không nuốt lỗi mạng. Mọi request tới hãng đều bị MockTransport chặn trong process;
+không có key thật hoặc API trả phí. Pip check đạt. 14 test tooling, 29 test seed,
+21 test checker tài liệu, checker link/UTF-8 và diff đạt. Còn một warning deprecation
+OpenTelemetry từ dependency; warning serializer có raw payload đã bị chặn trong adapter.
+
+Đối chiếu tài liệu hãng và source SDK pin: [release 2.25.0](https://github.com/anthropics/anthropic-sdk-python/releases/tag/v2.25.0),
+[parallel tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use),
+[streaming](https://platform.claude.com/docs/en/build-with-claude/streaming),
+[SDK retry](https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python).
+Dependency mới cài riêng trong .venv, không sửa Python toàn máy. Không dùng key hãng
+thật để kiểm model. Backend .gitignore có pattern crash dump core.*, nên module llm
+thêm ngoại lệ !core.py để không bỏ sót core nguồn khi commit.
+
+Review P0/P1: SDK chỉ nằm trong adapter, không nhận identity/header/URL từ model.
+Tools mặc định rỗng, schema đóng, kiểm multi-call độc lập ở core và adapter trước
+side effect. Raw SDK/tool chỉ ở RAM; warning serializer được tắt trong adapter, không
+tắt validator. Guard không làm sống lại hội thoại bị xóa/hết hạn. Chưa phát hiện lỗi
+chặn trong phạm vi U04 đã kiểm. Dev test selector thêm adapters để không bỏ nhóm mới.
+
+**Chưa kiểm:** Claude/key/model thật, chất lượng hiểu nghĩa/grounding, tokenizer
+hãng, mạng thực/latency/load; không chạy MySQL/gateway mới cho U04 vì chưa đổi schema
+hoặc ghép model vào API. Input budget dùng byte UTF-8 + overhead bảo thủ, không khẳng
+định tương đương tokenizer. Stream ở đây là giao thức nội bộ SDK, không phải SSE U08.
+Không thêm tool catalog/seller/order hoặc FE. Không chạy stack/reset/migration thật.
+
+**Hoàn tác:** bỏ dùng core/adapter, giữ API U03/schema 002 và dữ liệu. U04 không có
+migration hoặc endpoint mới; không cần rollback DB. Commit riêng code, lock, test,
+tài liệu U04 và ghi nhận duyệt U03/U04 theo yêu cầu. Sau commit mới bắt đầu U05.

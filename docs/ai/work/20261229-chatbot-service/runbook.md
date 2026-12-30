@@ -8,6 +8,9 @@ Xem [cách chạy U03](../../../../backend-microservice/chatbot-service/README.m
 Fixture U01 đã gỡ, startup từ chối nếu còn bật `CHATBOT_U01_FIXTURE_ENABLED=true`.
 Migration chạy tường minh trước khi start. Runner chỉ kiểm đúng schema rồi mới chạy.
 Chưa có lời gọi LLM, tool, UI hoặc SSE; các phần đó vẫn thuộc unit sau.
+U03 đã được duyệt. U04 có thư viện core/adapter Claude, chưa ghép vào HTTP API hoặc
+lifespan. Vì thế runtime/health và DB vẫn là U03/schema 002; không cần migrate mới,
+không tự chuyển traffic sang model. Test bằng MockTransport và model giả theo README.
 Route U01 được quản lý bởi [ChatbotRouteConfig](../../../../backend-microservice/api-gateway/src/main/java/com/ecommerce/gateway/config/ChatbotRouteConfig.java)
 với `CHATBOT_ENABLED=true`, độc lập với danh sách route YAML. Các bước trong bảng dưới
 về LLM và chi phí chỉ áp dụng khi triển khai unit tương ứng. Với U03, chuẩn bị DB

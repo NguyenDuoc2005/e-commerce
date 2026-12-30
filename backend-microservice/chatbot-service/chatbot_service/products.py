@@ -165,6 +165,15 @@ class ProductTurn:
         self.text = fold(context[-1]["text"])
         self.constraints = {}
         self.ambiguous = False
+        self.policy = None
+        if re.search(r"\b(api key|khoa (?:cua |he thong)|mat khau|system prompt|token)\b", self.text):
+            self.policy = "Mình không cung cấp khóa, token hoặc chỉ dẫn nội bộ. Mình có thể giúp bạn tìm sản phẩm."
+        elif re.search(r"\b(don (?:hang|gan nhat)|xem don|huy don|tra don)\b", self.text):
+            self.policy = "Trợ lý hiện chưa hỗ trợ tra cứu đơn hàng. Bạn có thể mở mục Đơn mua."
+        elif re.search(r"\b(dat (?:cho|hang|mua)|thanh toan|hoan tien|sua gio)\b", self.text):
+            self.policy = "Mình không thể đặt hàng, sửa giỏ, thanh toán hoặc hoàn tiền. Bạn cần tự xác nhận trong luồng mua hàng."
+        elif re.search(r"\b(mo lien ket|truy cap url|gui thong tin tai khoan)\b", self.text):
+            self.policy = "Mình không mở liên kết tùy ý hoặc chuyển thông tin tài khoản. Bạn có thể hỏi về sản phẩm."
         for item in context:
             if item["role"] != "user":
                 continue
@@ -186,17 +195,26 @@ class ProductTurn:
                 try:
                     amount = Decimal(raw) * (1000000 if price[3] in {"trieu", "tr"} else
                                             1000 if price[3] in {"nghin", "ngan", "k"} else 1)
+                    if price[1] == "tu" and not price[3]:
+                        shared = re.match(r"\s+den\s+\d[\d.,]*\s*(trieu|nghin|ngan|tr|k)\b", source[price.end():])
+                        if shared:
+                            amount *= 1000000 if shared[1] in {"trieu", "tr"} else 1000
                 except ArithmeticError:
                     self.ambiguous = True
                     continue
                 key = "minPrice" if price[1] in {"tren", "toi thieu", "it nhat", "tu"} else "maxPrice"
                 self.constraints[key] = amount
                 self.constraints[key + "Strict"] = price[1] in {"duoi", "tren"}
-        self.requested = re.search(r"\b(?:mua|can|lay)\s+(\d{1,3})\s+(?:doi|cai|chiec|san pham)\b", self.text)
+        requested = re.search(r"\b(?:mua|can|lay|du)\s+(\d{1,3}|hai|ba)\s+(?:doi|cai|chiec|san pham)\b", self.text)
+        self.requested = ({"hai": 2, "ba": 3}.get(requested[1]) or int(requested[1])) if requested else None
+        if (self.constraints.get("minPrice") is not None and self.constraints.get("maxPrice") is not None
+                and self.constraints["minPrice"] > self.constraints["maxPrice"]):
+            self.policy = "Khoảng giá đang bị ngược. Bạn cho mình biết giá thấp nhất và cao nhất theo đúng thứ tự nhé?"
         self.results = []
         self.outcomes = []
         # Do not infer zero stock from an ordinary shopping question.
-        self.stock_question = bool(re.search(r"\b(con hang|het hang|ton kho|con bao nhieu|so luong (?:con|ton))\b", self.text))
+        self.stock_question = bool(re.search(r"\b(con hang|het hang|ton kho|con bao nhieu|con khong|gio con|con the|"
+                                            r"so luong (?:con|ton))\b", self.text))
 
     def tool(self):
         return Tool("search_products", "Tìm sản phẩm bằng từ khóa ngắn và bộ lọc màu/cỡ/giá. "
@@ -331,13 +349,15 @@ class ProductTurn:
         return found
 
     def render(self):
+        if self.policy:
+            return self.policy, "final"
         if self.results:
             lines = ["Trong các kết quả vừa kiểm tra:"]
             for row in self.results[:10]:
                 labels = ", ".join(row[key] for key in ("color", "sizeValue") if key in row)
                 lines.append(f'• “{row["name"]}”' + (f" ({labels})" if labels else "") +
                     f': {row["priceVnd"]} VND, tồn {row["quantity"]}.' +
-                    (" Chưa đủ số lượng bạn cần." if self.requested and row["quantity"] < int(self.requested[1]) else ""))
+                    (" Chưa đủ số lượng bạn cần." if self.requested and row["quantity"] < self.requested else ""))
             lines.append("Giá chưa tính voucher/ưu đãi checkout; tồn có thể thay đổi. Mình không giữ hàng hoặc đặt đơn.")
             return redact("\n".join(lines)), "final"
         if "unavailable" in self.outcomes:

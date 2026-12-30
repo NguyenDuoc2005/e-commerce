@@ -6,9 +6,11 @@ U01 đã được chủ dự án tự thử và duyệt, trạng thái `DONE` tr
 U02 đã được chủ dự án tự thử và duyệt kết quả, xem [hồ sơ U02](work.md#construction-u02).
 U03 đã được chủ dự án duyệt kết quả tại [hồ sơ U03](work.md#construction-u03).
 U04 đã được chủ dự án duyệt kết quả, xem [hồ sơ U04](work.md#construction-u04).
-U04 đã commit riêng `b2fd07f`. U05 đã được chủ dự án duyệt và yêu cầu commit riêng;
-xem [hồ sơ U05](work.md#construction-u05). Từ U06 trở đi vẫn là kế hoạch.
-Marker `boundary`, `history`, `limits`, `adapters`, `products` và cờ
+U04 đã commit riêng `b2fd07f`, U05 đã duyệt và commit riêng `70e2c17`;
+xem [hồ sơ U05](work.md#construction-u05). U06 đã được chủ dự án duyệt và yêu cầu
+commit riêng tại [hồ sơ U06](work.md#construction-u06); web nối backend/Claude thật
+vẫn chưa xác minh. U06A được giao triển khai tiếp, chưa commit; các unit sau vẫn là kế hoạch.
+Marker `boundary`, `history`, `limits`, `adapters`, `products`, `operations` và cờ
 `-WithChatbot` đã có. Mỗi unit phải kiểm được bằng dữ liệu giả hoặc hạ tầng test riêng.
 Không cần tài khoản LLM trả phí để nghiệm thu CI.
 
@@ -35,6 +37,10 @@ thật là kiểm tra riêng, không chạy tự động cùng lệnh offline.
 | **U09 · Chính sách** sau U08 và duyệt nguồn | Thêm truy xuất theo phiên bản, quyền xem, dẫn nguồn và đánh giá độ đúng. | `python -m pytest -q -m policy`. T11 và T09 với nguồn giả. Nguồn thật cần chủ tài liệu duyệt trước khi mở. | Tắt tool và cách ly phiên bản có vấn đề, giữ nguyên lịch sử đã lọc. |
 
 U06 nghiệm thu được với Claude giả, không cần SDK hay key OpenAI hoặc trần tiền.
+Theo yêu cầu tiếp tục của chủ dự án, không dùng browser/chụp ảnh để hoàn tất U06;
+chủ dự án tự kiểm UI bằng mắt, phần desktop/mobile ghi chưa xác minh cho tới khi duyệt.
+Demo UI local bật bằng `npm run demo:chatbot` (dev mode, localhost:6689/chatbot-demo),
+mặc định tắt và không cần backend/key. Không mở fake model hoặc bỏ auth ở backend.
 U06A, U06B và U06C có thể làm độc lập sau U06. Chỉ U06A chặn U07. So sánh hai hãng
 có phí cần U06B, U06C và phê duyệt riêng.
 

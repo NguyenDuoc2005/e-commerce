@@ -1,6 +1,120 @@
 # Chatbot cho người mua · Hồ sơ AI-DLC
 
-**U01–U05 đã duyệt · U05 `DONE`, commit riêng theo yêu cầu chủ dự án**
+**U01–U06 đã duyệt · U06 `DONE`, commit riêng theo yêu cầu chủ dự án**
+
+## Construction U06
+
+Chủ dự án giao chỉ U06, LLM giả; được làm UI buyer, quota/xóa, log/metrics,
+kiểm chạy/dừng và VN01–VN30. Không U06A/B/C, order, SSE, model/API thật hoặc migration.
+U05 đã commit riêng 70e2c17 trước khi viết U06. Tiếp tục giữ thay đổi đã có.
+
+Demo được giới hạn trong thử UI U06: cờ dev `--mode chatbot-demo`, chỉ localhost,
+cùng khung Vue với API adapter giả trong bộ nhớ, không key/backend/DB/JWT thật; có
+nhãn Demo, dữ liệu giả và mất khi reload. Không mở fake model runtime trong backend,
+không sửa auth thật, không có route demo trong production/default. Đây là phạm vi
+thử khung chat được giao, không triển khai thêm backend demo ngoài U06.
+
+| AC | Bằng chứng cần đạt |
+|---|---|
+| U06-01 | Trang trợ lý buyer tách chat shop; mặc định ẩn bằng cờ, buyer auth/role ở luồng thật, không render HTML. |
+| U06-02 | Tạo/chọn/phân trang hội thoại và lịch sử; gửi/lỗi/retry cùng idempotency key; quota, 429, xóa và chặn kết quả muộn. |
+| U06-03 | Demo local bật tường minh, không key/request backend, cùng UI, nhãn rõ và mặc định tắt. |
+| U06-04 | Metric hữu hạn không chứa identity/content, log đã lọc; kiểm lifecycle/quyền/quota/lease hồi quy và đường lỗi. |
+| U06-05 | VN01–VN30 chạy qua API/core với model/gateway giả, giữ nguồn cùng SKU, không có lời gọi trái phép hay PII. |
+| U06-06 | Build FE, ghi cách thử/dừng/hoàn tác. Theo yêu cầu tiếp tục mới nhất: chủ dự án tự kiểm desktop/mobile; không dùng browser/chụp ảnh. |
+
+Không tự seed/reset/start stack thật. Chỉ chạy Vite localhost để thử UI và test
+offline/fixture. Nếu còn thiếu bằng chứng bắt buộc thì ghi BLOCKED, không suy ra PASS.
+
+### Tiếp tục và kết quả U06 ngày 30/12/2026
+
+Đã đọc lại work.md/units.md, git status, diff stage/chưa stage và file mới. Diff hiện
+có chỉ là U06 trên U05 commit 70e2c17; giữ nguyên code đã làm, không làm lại U05 hoặc
+sửa lỗi vue-tsc code cũ. Chủ dự án yêu cầu dừng browser/chụp ảnh, tự kiểm UI bằng mắt.
+Không dùng công cụ browser hoặc chụp ảnh trong phiên tiếp tục. Ảnh phiên trước chưa
+lưu được do auto-review chặn nguy cơ kèm metadata riêng tư; không thử lại/bypass.
+Không dùng quan sát desktop dở ở phiên trước làm bằng chứng nghiệm thu UI đầy đủ.
+
+| AC | Kết quả hiện tại |
+|---|---|
+| U06-01 | **PASS code/build**, UI **chưa xác minh**. Route buyer /tro-ly-mua-sam dùng BUYER_ROUTE_META khi VITE_CHATBOT_ENABLED=true, mặc định không có điểm vào. Chat shop /tin-nhan giữ nguyên. Text dùng Vue interpolation, không render HTML. Build với cờ bật đã biên dịch trang/client. |
+| U06-02 | **PASS transport/ASGI**, thao tác UI **chưa xác minh**. API quota chỉ đọc theo owner, không tạo row hoặc hoàn suất khi xóa; hồi quy history/lease/replay/quota đạt. 8 test FE kiểm POST không tự retry, retry cùng text/key, token hiện tại, mã hóa cursor, 429, abort, 204, demo replay/quota/xóa khi đang chờ. Không coi test transport là kiểm click/scroll/phân trang trên trình duyệt. |
+| U06-03 | **PASS fixture/build**, UI **chưa xác minh**. Demo chỉ dev mode chatbot-demo + localhost, cùng component với adapter trong RAM, không fetch/key/backend/login. Test demo chặn tin 21, replay không trừ thêm, xóa không hoàn quota hoặc hồi sinh tin. Bundle production mặc định không có route/nội dung demo. |
+| U06-04 | **PASS offline**. Metric hữu hạn cho model requests/tool calls/reply errors/duration/privacy rejects, log chỉ request ID/status. Test provider failure và quét dấu nội dung/owner/token đạt. 318 test U01–U05 hồi quy và 14 test tooling đạt; không suy ra lifecycle stack thật của U06 từ đó. |
+| U06-05 | **PASS fixture: VN01–VN30, 30/30**. Mỗi ca qua POST/core với model/gateway giả, gồm query trang 2, cùng SKU, giá/tồn mới, ngược khoảng giá, quyền/PII/injection, không order/URL tùy ý, quota/5 vòng/expiry. Không chấm chất lượng hiểu tiếng Việt của Claude thật. |
+| U06-06 | **PASS build/type-check riêng; BLOCKED nghiệm thu UI**. npm run build mặc định và VITE_CHATBOT_ENABLED=true đạt; npm run typecheck:chatbot đạt. Desktop/mobile, hiển thị/interaction và nối UI–gateway thật chưa xác minh, chủ dự án tự kiểm. Chụp ảnh không thực hiện theo chỉ đạo mới; không yêu cầu cấp quyền lại. |
+
+Kết quả mới nhất: **352 test chatbot PASS** (318 hồi quy + 34 operations, trong đó
+30 VN). **8 test FE**, **14 tooling**, **21 docs** PASS. Checker link/UTF-8 và diff
+được chạy lại ở bàn giao. Toàn bộ test model/gateway là fixture, chặn mạng thật.
+Không dùng key thật, không gọi API hãng hoặc chạy/migrate/seed/reset stack.
+
+Lệnh tái hiện từ gốc repo và FE:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File backend-microservice/dev.ps1 test -Suite chatbot
+python -B -m unittest discover -s backend-microservice/tools/tests -p 'test_*.py'
+python -B docs/ai/check_docs.py
+python -B -m unittest discover -s docs/ai/tests -p 'test_*.py'
+cd FE
+npm run test:chatbot
+npm run typecheck:chatbot
+npm run build
+$env:VITE_CHATBOT_ENABLED = 'true'
+npm run build
+Remove-Item Env:VITE_CHATBOT_ENABLED
+```
+
+Trong môi trường tool, npm không có sẵn trong PATH và runtime NVM cần quyền đọc;
+đã dùng Node/npm có sẵn tại C:/ProgramData/nvm/v20.19.6, không cài package mới hoặc
+đổi Node toàn máy. vue-tsc toàn repo từ phiên trước còn lỗi ở code cũ, giữ nguyên.
+Type-check U06 dùng tsconfig.chatbot.json riêng, không sửa tsconfig.app.json hoặc
+khẳng định toàn FE đạt type-check. Build còn warning font Inter/chunk lớn; test còn
+warning deprecation OpenTelemetry. Chưa đo tải/latency thực, không suy ra SLA.
+
+Review U06: bổ sung quota GET tương thích với client cũ, DB vẫn schema 002, không
+migration/Java/order/SSE. Bộ VN phát hiện và đã sửa cách hiểu đơn vị chung “từ 500
+đến 600 nghìn”, hỏi tồn “còn không/giờ còn”, số lượng “đủ hai đôi” và từ chối yêu cầu
+ngoài đợt 1. Phân tách số tiền khi quét chéo trường để hai mức giá không thành một
+ID dài; thêm regression giữ chặn PII chia giữa history và trường giá. LLM giả chọn
+args theo kịch bản; không coi đó là bằng chứng NLU tổng quát.
+
+### Chủ dự án tự thử U06
+
+Đã đọc cổng ở thời điểm bàn giao: **6688 đang có FE**, **6689 có Vite demo localhost**.
+Không dừng hoặc sửa tiến trình 6688. Có thể mở ngay **http://127.0.0.1:6689/chatbot-demo**.
+Nếu cần bật lại: từ FE chạy `npm run demo:chatbot`; không chạy chồng nếu 6689 đã có
+demo. Cổng khác: `npm run demo:chatbot -- --port 6690` và mở đường dẫn trên cổng 6690.
+
+Thử nhãn Demo/quota 20, gợi ý giày/Gửi/quota 19, tạo/chọn hội thoại, câu “tím cỡ 46”
+và “lỗi 503”, xóa/xác nhận cả lúc đang chờ, quota không hoàn, hết 20 lượt khóa gửi,
+reload xóa demo và thử cửa sổ hẹp/mobile. Không nhập thông tin thật. Hướng dẫn đầy đủ
+tại [README](../../../../backend-microservice/chatbot-service/README.md#thử-khung-chat-demo-local-không-cần-key).
+
+Hoàn tác: Ctrl+C trong terminal mở demo; tắt VITE_CHATBOT_ENABLED và restart/build
+FE để gỡ điểm vào thật trước khi tắt LLM backend. Giữ DB/schema/quota/lịch sử. U06
+chưa commit, chưa duyệt/phát hành; dừng ở đây, không sang U06A hoặc unit nào khác.
+
+### Duyệt U06 và việc còn phải kiểm
+
+Ngày 30/12/2026, chủ dự án duyệt U06, yêu cầu commit riêng rồi làm chỉ U06A.
+Ghi nhận duyệt phần code/demo/test đã bàn giao; không biến các kiểm tra chưa chạy
+thành PASS. Chưa có quyền phát hành hoặc gọi API tính phí.
+
+- **Web thật nối backend — chưa xác minh:** đăng nhập buyer thật trên FE, gọi qua
+  gateway tới chatbot/MySQL, tạo/gửi/replay/phân trang/xóa, quota 429, hết phiên và
+  mất mạng; kiểm tách chat shop và desktop/mobile bằng mắt. Demo trong RAM không
+  thay thế bài này. Chủ dự án tự kiểm, không dùng browser/chụp ảnh tự động theo yêu cầu.
+- **Claude thật — chưa xác minh:** key/quyền model, tool qua catalog/seller thật,
+  giữ giá/tồn cùng SKU, lỗi hãng/timeout và usage; kiểm chất lượng tiếng Việt cùng
+  giới hạn token/độ trễ. Chỉ chạy khi chủ dự án tự bật key/WithClaude và duyệt chi phí;
+  toàn bộ test đã chạy đến đây vẫn là model/gateway giả.
+- vue-tsc toàn repo còn lỗi code cũ; giữ nguyên. Type-check riêng U06 và build đạt
+  không đồng nghĩa đã sửa hoặc kiểm type thành công toàn bộ FE.
+
+Các kết quả BLOCKED/chưa xác minh ở bảng phía trên là bằng chứng tại lần bàn giao
+trước. Quyết định duyệt mới này cho phép commit U06 và bắt đầu U06A, không xác nhận
+đã hoàn tất web–backend/Claude thật. U06A sẽ được giữ chưa commit theo yêu cầu.
 
 ## Construction U05
 

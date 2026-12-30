@@ -56,10 +56,11 @@ Trả `X-Request-Id` và `Cache-Control: no-store`. Không trả header tin cậ
 
 | Method và đường dẫn tương đối | Đầu vào | Phản hồi |
 |---|---|---|
+| `GET /quota` · U06 | Không query/body; buyer hiện tại từ gateway. | 200, `data` có `remainingToday`, `limit`, `retryAfterSeconds`. Chỉ đọc, không tạo quota row, trừ suất hoặc gia hạn lịch sử. |
 | `POST /conversations` | Object rỗng. Từ chối trường thừa. | 201, `data` có `id`, `createdAt`, `lastActivityAt`, `expiresAt`. |
 | `GET /conversations` | `limit` mặc định 20, từ 1 đến 50, `cursor` tùy chọn. | 200, `data.items` gồm metadata của chủ sở hữu, mới nhất trước và `data.nextCursor` có thể null. |
 | `GET /conversations/{id}/messages` | Cùng giới hạn và cursor ràng buộc với owner và hội thoại. | 200, `data.items` theo trang lịch sử, mỗi tin có `id, role, text, createdAt`. Chỉ trả vai trò `user` hoặc `assistant`, sắp tăng theo thứ tự trong trang. |
-| `POST /conversations/{id}/messages` | `Idempotency-Key` là UUID mới mỗi lượt. Body chỉ có `text` dạng chuỗi 1–2000 ký tự sau khi trim. | 200, `data` có `turnId, message, outcome, remainingToday`. `message` là tin assistant, `outcome` thuộc `answered, clarify, unavailable, refused`. |
+| `POST /conversations/{id}/messages` | `Idempotency-Key` là UUID mới mỗi lượt. Body chỉ có `text` dạng chuỗi 1–2000 ký tự sau khi trim. | 200, `data` có `turnId, message, outcome, remainingToday`. Theo triển khai U05/U06, `message` là tin assistant, `outcome` thuộc `final, empty, unavailable`; hỏi lại/từ chối an toàn là text với `final`. |
 | `DELETE /conversations/{id}` | Không body, chỉ chủ sở hữu. | 204 sau khi cam kết xóa. Lần gọi tiếp theo hoặc khác chủ trả 404. |
 | Cùng POST tin nhắn, đợt 2 | Thêm `Accept: text/event-stream`. Cùng schema, khóa và hạn mức. | 200 SSE. Trước đợt 2 trả 406, không trừ suất. |
 

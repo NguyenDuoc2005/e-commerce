@@ -1,0 +1,16 @@
+{
+  "extends": "@vue/tsconfig/tsconfig.dom.json",
+  "include": [
+    "env.d.ts",
+    "src/pages/users/chatbot/BuyerAssistant.vue",
+    "src/services/chatbot/**/*.ts"
+  ],
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "incremental": false,
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  }
+}

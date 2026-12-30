@@ -14,7 +14,7 @@ from .database import check_schema
 from .privacy import redact
 from .tables import conversation, message, turn, daily_usage
 from .metrics import Metrics
-from .limits import MAX_TURN_TOKENS, take_slot
+from .limits import MAX_TURN_TOKENS, take_slot, usage_day, retry_after
 
 THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -59,6 +59,15 @@ class HistoryStore:
     def ready(self):
         check_schema(self.engine)
         return True
+
+    def quota(self, owner):
+        # Read-only: checking quota never creates a row, consumes a slot or extends history.
+        with self.engine.connect() as connection:
+            now = self.now(connection)
+            accepted = connection.scalar(select(daily_usage.c.accepted).where(
+                daily_usage.c.owner_id == owner, daily_usage.c.usage_day == usage_day(now))) or 0
+            return {"remainingToday": max(0, self.daily_limit - accepted), "limit": self.daily_limit,
+                    "retryAfterSeconds": retry_after(now)}
 
     def scope(self, connection, owner, identifier, *, lock=False):
         query = select(conversation).where(conversation.c.id == identifier,

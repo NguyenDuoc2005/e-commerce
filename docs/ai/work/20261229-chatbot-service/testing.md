@@ -12,7 +12,13 @@ MockTransport và FakeModel/guard trong process; không gọi API model. Xem
 [hồ sơ U04](work.md#construction-u04). U05 có marker `products`: fake model và SDK thật
 với MockTransport cho cả hãng/gateway, POST FastAPI thật cùng migration SQLite. Xem
 [hồ sơ U05](work.md#construction-u05); chưa gọi Claude/stack/MySQL/gateway thật cho U05.
-Từ U06 trở đi vẫn là kế hoạch [Construction](units.md).
+U06 có marker `operations`: VN01–VN30 qua ASGI/core/gateway giả, quota/metrics và
+lọc giá/PII. FE có `npm run test:chatbot` (8 ca transport/demo, real fetch bị chặn)
+và `npm run typecheck:chatbot` chỉ kiểm component/client/demo U06. Build mặc định
+và build VITE_CHATBOT_ENABLED=true được kiểm riêng. Theo yêu cầu chủ dự án, không
+chạy browser/chụp ảnh ở phiên tiếp tục; desktop/mobile và kết nối UI–stack thật
+**chưa xác minh**, chờ chủ dự án tự thử. Xem [hồ sơ U06](work.md#construction-u06).
+U06A trở đi vẫn là kế hoạch [Construction](units.md).
 
 ## Cách dựng phép thử
 

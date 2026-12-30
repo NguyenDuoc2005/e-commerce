@@ -1,13 +1,81 @@
-# chatbot-service · U05 gợi ý sản phẩm qua JSON API
+# chatbot-service · U06 UI buyer và gợi ý sản phẩm
 
 U01 đã được duyệt và commit riêng tại `5d9975d`. U02 lưu lịch sử thật trong MySQL
 `ecommerce_chatbot`, có migration 001, kiểm owner, phân trang và xóa. U02 đã duyệt và
 commit riêng tại `b330674`. U03 thêm migration 002, quota, lease, token ledger, job dọn
 và metric; chưa bật LLM, tool, UI hoặc SSE. Fixture U01 đã gỡ.
 Nếu còn đặt `CHATBOT_U01_FIXTURE_ENABLED=true` thì startup từ chối để tránh chạy nhầm.
-U01–U04 đã được chủ dự án duyệt; U04 commit riêng `b2fd07f`. U05 nối core/Claude và
-`search_products` vào POST hiện có, kiểm bằng model/transport giả. Chưa có UI, SSE hay
-tool đơn hàng. Mặc định LLM tắt và health ghi U03; bật tường minh thì health ghi U05.
+U01–U05 đã được chủ dự án duyệt; U05 commit riêng `70e2c17`. U06 thêm UI buyer riêng,
+quota/xóa và metric; đã được chủ dự án duyệt. Web nối backend/Claude thật còn phải kiểm.
+Không SSE/tool đơn hàng.
+Mặc định LLM tắt và health ghi U03; bật tường minh thì health ghi U05/schema 002.
+
+## Thử khung chat demo local, không cần key
+
+Từ gốc repo:
+
+```powershell
+cd FE
+npm run demo:chatbot
+```
+
+Mở **http://127.0.0.1:6689/chatbot-demo**. Cổng 6688 dành cho FE đang có; demo dùng
+6689 riêng, không dừng tiến trình 6688. Nếu 6689 đã chạy demo thì mở URL đó, không cần
+chạy lệnh lần nữa. Muốn dùng cổng khác: `npm run demo:chatbot -- --port 6690`, mở cùng
+đường dẫn trên cổng 6690. Dừng bằng Ctrl+C trong terminal đã khởi động demo.
+
+Đây là adapter UI giả trong bộ nhớ trình duyệt, chỉ được chọn bởi cờ dev
+`--mode chatbot-demo` và hostname localhost/127.0.0.1/[::1]. Mặc định tắt; production
+không có route/dữ liệu demo. Không cần Claude key, Docker, DB, backend hoặc đăng nhập.
+Không chạy run-chatbot.ps1 để thử chế độ này. Demo có nhãn riêng; không phải LLM hiểu
+ngôn ngữ hoặc dữ liệu sản phẩm thật. Tải lại trang xóa dữ liệu và đặt lại quota demo.
+
+Các bước tự thử trên web:
+
+1. Kiểm nhãn “Demo · Dữ liệu giả”, quota 20/20, nút gửi bị khóa khi chưa có chữ.
+2. Chọn gợi ý giày đen và Gửi tin: xem trạng thái đang kiểm tra, hai tin và quota 19/20.
+3. Tạo hội thoại mới, gửi “tím cỡ 46” (rỗng) và “lỗi 503” (thông báo nguồn chưa xác minh).
+   Đây là phản hồi giả, không phải lỗi HTTP thật. Quay lại hội thoại cũ để xem lịch sử.
+4. Xóa: chọn Xóa cuộc trò chuyện rồi Xác nhận xóa. Tin biến mất nhưng quota không hoàn.
+   Có thể thử xóa trong khi đang đợi phản hồi để kiểm không có tin xuất hiện lại.
+5. Gửi đủ 20 lượt ở các hội thoại để kiểm chặn nhập/gửi khi quota hết. Tải lại trang
+   để bắt đầu demo mới. Chỉ dùng nội dung tổng hợp, không nhập thông tin cá nhân.
+6. Thu hẹp cửa sổ/mobile, kiểm danh sách, khung tin, ô nhập, chữ dài và thao tác bàn phím.
+
+Chủ dự án sẽ tự kiểm bằng mắt theo yêu cầu mới nhất. Phiên tiếp tục không dùng browser
+hoặc chụp ảnh; chưa nghiệm thu đầy đủ desktop/mobile, chưa có ảnh bàn giao.
+
+## UI thật qua gateway
+
+UI thật tách khỏi `/tin-nhan` của chat shop. Bật cờ FE tường minh rồi chạy Vite:
+
+```powershell
+cd FE
+$env:VITE_CHATBOT_ENABLED = 'true'
+npm run dev -- --host 127.0.0.1
+```
+
+Nếu FE cũ đang giữ cổng 6688, cần khởi động lại đúng terminal FE đó với cờ, hoặc dùng
+`--port 6690`; không khởi động chồng vào 6688. Đăng nhập buyer USERS rồi mở
+`/tro-ly-mua-sam` trên cổng vừa chạy. API dùng ACCESS JWT của phiên hiện tại, không
+gửi header identity/gateway từ FE. Khi hết phiên, yêu cầu đăng nhập lại; không tự replay
+POST qua refresh interceptor. Retry thủ công giữ nguyên text/Idempotency-Key.
+
+Backend cần stack thật và Claude như phần dưới; không được coi demo UI là bằng chứng
+đã nối gateway/DB/Claude thật. FE gọi GET quota chỉ đọc trước gửi, backend vẫn quyết
+định suất và owner. Quota làm mới theo UTC+7. Không lưu chat/key/token thêm vào browser
+storage; text hiển thị bằng Vue interpolation, không dùng HTML/Markdown thô.
+
+Kiểm offline U06 tại FE:
+
+```powershell
+npm run test:chatbot
+npm run typecheck:chatbot
+npm run build
+```
+
+Type-check này giới hạn component/client/demo mới. Lỗi vue-tsc toàn repo ở code cũ
+giữ nguyên, không được suy ra đã đạt kiểm type toàn bộ FE từ lệnh này.
 
 ## Chat thử với Claude thật (tự chạy)
 

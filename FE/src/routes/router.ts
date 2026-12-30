@@ -10,12 +10,19 @@ import {
 import { localStorageAction } from '@/utils/storage'
 import type { UserInformation } from '@/types/auth.type'
 import { getExpireTime, getUserInformation } from '@/utils/token.helper'
+import { chatbotDemoEnabled, chatbotEnabled } from '@/services/chatbot/flags'
 
 const BUYER_ROUTE_META = { requiresRole: ROLES.USERS, requiresAuth: true } satisfies RouteMeta
 const SELLER_ROUTE_META = { requiresRole: ROLES.SELLER, requiresAuth: true } satisfies RouteMeta
 const ADMIN_ROUTE_META = { requiresRole: ROLES.ADMIN, requiresAuth: true } satisfies RouteMeta
 
 export const routes: RouteRecordRaw[] = [
+  ...(chatbotDemoEnabled ? [{
+    path: '/chatbot-demo',
+    name: 'chatbot-demo',
+    component: () => import('@/pages/users/chatbot/BuyerAssistant.vue'),
+    props: { demo: true }
+  }] : []),
   {
     path: ROUTES_CONSTANTS.REDIRECT.path,
     name: ROUTES_CONSTANTS.REDIRECT.name,
@@ -26,6 +33,12 @@ export const routes: RouteRecordRaw[] = [
     redirect: `${ROUTES_CONSTANTS.USERS.path}/${ROUTES_CONSTANTS.USERS.children.TRANGCHU.path}`,
     component: () => import("@/layout/Users.vue"),
     children: [
+      ...(chatbotEnabled ? [{
+        path: 'tro-ly-mua-sam',
+        name: 'buyer-assistant',
+        component: () => import('@/pages/users/chatbot/BuyerAssistant.vue'),
+        meta: BUYER_ROUTE_META
+      }] : []),
       {
         path: ROUTES_CONSTANTS.USERS.children.TRANGCHU.path,
         name: ROUTES_CONSTANTS.USERS.children.TRANGCHU.name,

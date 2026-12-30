@@ -15,6 +15,12 @@ class Metrics:
         "chatbot_cleanup_errors_total": "counter",
         "chatbot_expired_backlog": "gauge",
         "chatbot_cleanup_last_success_timestamp_seconds": "gauge",
+        "chatbot_model_requests_total": "counter",
+        "chatbot_tool_calls_total": "counter",
+        "chatbot_reply_errors_total": "counter",
+        "chatbot_reply_duration_seconds_sum": "counter",
+        "chatbot_reply_duration_seconds_count": "counter",
+        "chatbot_privacy_rejections_total": "counter",
     }
 
     def __init__(self):

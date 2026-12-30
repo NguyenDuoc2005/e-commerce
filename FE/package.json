@@ -5,6 +5,9 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
+        "demo:chatbot": "vite --host 127.0.0.1 --port 6689 --mode chatbot-demo",
+        "test:chatbot": "node scripts/test-chatbot.mjs",
+        "typecheck:chatbot": "vue-tsc --noEmit -p tsconfig.chatbot.json",
         "build": "vite build",
         "build:localbuild": "vite build --mode localbuild",
         "build:dev": "vite build --mode development",

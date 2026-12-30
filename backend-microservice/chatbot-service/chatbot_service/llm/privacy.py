@@ -11,6 +11,18 @@ FORBIDDEN_KEYS = frozenset({"userid", "ownerid", "authorization", "headers", "ga
     "phone", "phonenumber", "email", "address", "shippingaddress", "recipientname",
     "bankaccount", "cardnumber", "cccd", "cmnd"})
 
+PRICE_KEYS = frozenset({"minPrice", "maxPrice", "priceVnd"})
+
+
+def scan_value(key, value):
+    # Preserve separate typed business amounts when scanning across fields: two
+    # six-digit prices are not one twelve-digit personal identifier. Keep scanning
+    # the number itself, including a sensitive prefix in preceding free text.
+    if key in PRICE_KEYS and isinstance(value, str) and re.fullmatch(
+            r"(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,6})?", value):
+        return value + " VND"
+    return value
+
 
 def data_strings(value):
     if isinstance(value, str):
@@ -19,18 +31,18 @@ def data_strings(value):
         for item in value:
             yield from data_strings(item)
     elif isinstance(value, dict):
-        for item in value.values():
-            yield from data_strings(item)
+        for key, item in value.items():
+            yield from data_strings(scan_value(key, item))
 
 
 def clean_data(value):
     strings = []
-    def visit(item, depth=0):
+    def visit(item, depth=0, key=None):
         if depth > 8:
             raise UnsafeText("Data depth exceeds limit")
         if isinstance(item, str):
             filtered = redact(item)
-            strings.append(filtered)
+            strings.append(scan_value(key, filtered))
             return filtered
         if item is None or type(item) in (int, bool):
             return item
@@ -40,7 +52,7 @@ def clean_data(value):
             if any(not isinstance(key, str) or len(key) > 64 or
                    re.sub(r"[^a-z]", "", key.casefold()) in FORBIDDEN_KEYS for key in item):
                 raise UnsafeText("Disallowed context field")
-            return {key: visit(value, depth + 1) for key, value in item.items()}
+            return {key: visit(value, depth + 1, key) for key, value in item.items()}
         raise UnsafeText("Unsupported context data")
     copied = visit(value)
     if len(json.dumps(copied, ensure_ascii=False).encode()) > 16000:

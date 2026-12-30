@@ -89,6 +89,7 @@ def create_app(settings=None, *, discovery=None, history=None, responder=None, m
 
     @app.exception_handler(UnsafeText)
     async def unsafe_text(request, error):
+        history.metrics.add("chatbot_privacy_rejections_total")
         return failure(request, 422, "PLEASE_REMOVE_PERSONAL_DATA")
 
     @app.exception_handler(RequestValidationError)
@@ -185,6 +186,13 @@ def create_app(settings=None, *, discovery=None, history=None, responder=None, m
         if not isinstance(value, dict) or set(value) != allowed:
             raise HistoryError(422, "INVALID_BODY")
         return value
+
+    @app.get(PREFIX + "/quota")
+    def quota(request: Request):
+        check_available()
+        if request.query_params:
+            raise HistoryError(422, "INVALID_QUERY")
+        return {"data": history.quota(request.state.owner_id)}
 
     @app.get(PREFIX + "/conversations")
     def conversations(request: Request):

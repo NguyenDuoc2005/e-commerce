@@ -20,6 +20,27 @@ runner vẫn giữ tương thích U01, truyền riêng các biến DB chatbot ch
 
 ## Cấu hình
 
+### U06: demo UI không cần key
+
+Tại FE chạy `npm run demo:chatbot`, mở **http://127.0.0.1:6689/chatbot-demo**.
+6688 vẫn dành cho FE hiện có, không dừng hoặc thay tiến trình đó. Nếu 6689 đang có
+demo thì chỉ mở URL; muốn phiên khác dùng `npm run demo:chatbot -- --port 6690`.
+Ctrl+C trong terminal đã mở để dừng demo. Mặc định không có demo; chỉ dev mode
+chatbot-demo trên localhost mới chọn adapter giả trong RAM. Không backend/key/login,
+không dùng sản phẩm thật, reload xóa demo; xóa hội thoại không hoàn quota demo.
+Hướng dẫn thử từng bước nằm ở [README](../../../../backend-microservice/chatbot-service/README.md#thử-khung-chat-demo-local-không-cần-key).
+
+UI thật bật VITE_CHATBOT_ENABLED=true, giữ role USERS và ACCESS JWT qua gateway.
+Tắt cờ FE và restart/build để gỡ điểm vào trước khi tắt backend LLM. Không đổi schema
+002 hoặc xóa dữ liệu/quota. GET /buyer/chatbot/quota chỉ đọc quota theo owner hiện tại.
+U06 thêm metric tổng model requests/tool calls/reply errors/duration/privacy rejects,
+không label owner, text, URL hay tên sản phẩm. Không expose metrics ra gateway.
+
+Chủ dự án tự kiểm UI; phiên tiếp tục không dùng browser/chụp ảnh. Chưa có nghiệm thu
+đầy đủ desktop/mobile hoặc nối UI–stack/Claude thật. Không ghi DONE từ test fixture.
+
+### Biến môi trường backend
+
 Đường dẫn dự kiến `backend-microservice/chatbot-service/`. Mẫu bên dưới chỉ nằm trong Markdown.
 Khi có nhiệm vụ code, dùng làm cơ sở cho `.env.example` với mọi bí mật để trống.
 Ứng dụng nhận biến từ môi trường của tiến trình. Không tự đọc file mẫu làm cấu hình chạy.

@@ -2,8 +2,8 @@
 
 [Hồ sơ và AC](work.md) · [ADR](adr.md) · [Test](testing.md) · [Runbook](runbook.md)
 
-Catalog và seller dùng API hiện có. Hai GET tóm tắt đơn U06A đã có code/test tại
-order-service, chờ duyệt và chưa commit; U07 chưa đăng ký tool đơn. Phần unit chưa
+Catalog và seller dùng API hiện có. Hai GET tóm tắt đơn U06A đã được duyệt và commit
+`0758427`; U07 đã có hai tool đơn mặc định tắt, đã được duyệt kết quả offline và giao commit riêng. Phần unit chưa
 triển khai vẫn là hợp đồng dự kiến; xem trạng thái hiện tại trong hồ sơ/units.
 Thông số kỹ thuật ngoài [quyết định đã duyệt](work.md#quyết-định-đã-duyệt) là đề xuất có thể hiệu chỉnh.
 

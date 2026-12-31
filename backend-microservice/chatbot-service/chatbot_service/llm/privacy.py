@@ -11,7 +11,7 @@ FORBIDDEN_KEYS = frozenset({"userid", "ownerid", "authorization", "headers", "ga
     "phone", "phonenumber", "email", "address", "shippingaddress", "recipientname",
     "bankaccount", "cardnumber", "cccd", "cmnd"})
 
-PRICE_KEYS = frozenset({"minPrice", "maxPrice", "priceVnd"})
+PRICE_KEYS = frozenset({"minPrice", "maxPrice", "priceVnd", "total"})
 
 
 def scan_value(key, value):
@@ -19,7 +19,7 @@ def scan_value(key, value):
     # six-digit prices are not one twelve-digit personal identifier. Keep scanning
     # the number itself, including a sensitive prefix in preceding free text.
     if key in PRICE_KEYS and isinstance(value, str) and re.fullmatch(
-            r"(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,6})?", value):
+            r"(?:0|[1-9][0-9]{0,29})(?:\.[0-9]{1,6})?", value):
         return value + " VND"
     return value
 
@@ -41,7 +41,12 @@ def clean_data(value):
         if depth > 8:
             raise UnsafeText("Data depth exceeds limit")
         if isinstance(item, str):
-            filtered = redact(item)
+            if key == "total" and scan_value(key, item) != item:
+                # U07's closed, source-validated monetary field. Retain the decimal
+                # string; the currency marker only disambiguates the privacy scan.
+                filtered = redact(item + " VND")[:-4]
+            else:
+                filtered = redact(item)
             strings.append(scan_value(key, filtered))
             return filtered
         if item is None or type(item) in (int, bool):

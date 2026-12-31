@@ -58,7 +58,7 @@ function Start-ChatbotU01Process {
             'CHATBOT_DB_NAME', 'CHATBOT_DB_USER', 'CHATBOT_DB_PASSWORD',
             'CHATBOT_DAILY_MESSAGES', 'CHATBOT_TURN_LEASE_SECONDS', 'CHATBOT_CLEANUP_INTERVAL_SECONDS',
             'CHATBOT_LLM_ENABLED', 'GATEWAY_BASE_URL', 'LLM_PROVIDER', 'LLM_MODEL',
-            'CHATBOT_MAX_TOOL_ROUNDS')) {
+            'CHATBOT_MAX_TOOL_ROUNDS', 'CHATBOT_ORDERS_ENABLED')) {
         $value = [Environment]::GetEnvironmentVariable($name, 'Process')
         if ($null -ne $value) { $inherited[$name] = $value }
     }

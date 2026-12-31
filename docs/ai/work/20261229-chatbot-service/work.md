@@ -1,6 +1,105 @@
 # Chatbot cho người mua · Hồ sơ AI-DLC
 
-**U01–U06A đã duyệt · U06A `DONE`, commit riêng theo yêu cầu chủ dự án**
+**U01–U06A đã duyệt · U06A commit `0758427` · U07 đã duyệt, `DONE` trong phạm vi offline**
+
+## Construction U07
+
+Chủ dự án duyệt/commit riêng U06A rồi giao chỉ U07, test bằng LLM giả, không commit
+U07 hoặc sang unit khác. U06A đã commit 0758427 trước khi viết U07. Không sửa Java,
+FE, schema, OpenAI, SSE, trần tiền hoặc policy/RAG. Không chạy stack/DB/API hãng thật.
+
+| AC | Kết quả cần chứng minh |
+|---|---|
+| U07-01 | Hai schema đóng get_order_by_code(code)/list_recent_orders(limit), registry theo ý định hiện tại, một chế độ/một tra logic/lượt; mã phải do buyer nêu, limit 1–5 và clamp yêu cầu >5. |
+| U07-02 | GET cố định qua gateway, Bearer chỉ từ request hiện tại đến order, không prompt/history/env/log/catalog/LLM; owner/quota/replay/lease/xóa vẫn chặn I/O trái quyền. |
+| U07-03 | U06A response đúng năm khóa, enum/date/code/Decimal string hoặc null, tối đa limit root/không trùng; thiếu/thừa/sai kiểu/quá byte đều unavailable, không dùng dữ liệu dở. |
+| U07-04 | Chỉ 404 ORDER_NOT_FOUND của by-code là empty; recent [] empty, 401/403 denied dừng không retry; lỗi khác không fallback /grouped hoặc dùng lịch sử cũ. |
+| U07-05 | Lọc PII/HTML/URL/chỉ dẫn và tên ID, giữ đúng năm trường trước model; server dựng trả lời từ nguồn mới, không bịa tên/tổng/trạng thái/địa chỉ. |
+| U07-06 | Marker orders với FakeModel và SDK+transport giả, fixture chung U06A/VN31–37, buyer A/B/sáu đơn/nhiều shop/lỗi; hồi quy các unit đã có và cập nhật hồ sơ/giới hạn. |
+
+Phương án: client HTTP order riêng không lưu credential trong client chung, nhận Bearer
+RAM theo mỗi request; flag CHATBOT_ORDERS_ENABLED mặc định false để tắt độc lập và
+giữ U06/demo cũ. Khi true phải bật LLM. Đưa registry order chỉ cho ý định đọc đơn,
+không mở tool catalog cùng lượt; không có thêm chế độ/pagination để mở rộng dữ liệu.
+Chỉ thêm keyword bearer vào composition API hiện có, không schema/body mới cho client.
+
+### Kết quả U07 ngày 31/12/2026
+
+Tiếp tục sau mất session: đã đọc AGENTS, hồ sơ, units, log, status, diff staged/unstaged
+và toàn bộ ba đường dẫn mới (orders.py, test_orders.py, fixture JSON). HEAD là U06A
+`0758427`; không có staged diff hoặc Java dirty để tách/commit lại. Giữ toàn bộ phần
+U07 dở, chạy baseline trước khi bổ sung test và hồ sơ. Yêu cầu hiện tại chỉ cho hoàn
+tất U07, không commit hoặc sang unit khác; không chạy stack/DB/API hãng thật.
+
+| AC | Kết quả quan sát |
+|---|---|
+| U07-01 | **PASS offline** Schema đóng, mã từ tin hiện tại, limit strict 1–5; yêu cầu 10 đơn clamp 5 và giải thích. Registry chỉ một chế độ, model không đổi mã/limit/header hoặc tra lần hai; câu nối tiếp thiếu mã yêu cầu làm rõ. Không tool ghi. |
+| U07-02 | **PASS ASGI/transport giả** GET cố định qua gateway, Bearer request hiện tại, không header owner/nội bộ/cookie. Token xoay và hai buyer đồng thời không dùng chung credential. Sai owner, replay, quota, xóa, hết lease và hủy chặn I/O/kết quả muộn. Kiểm thiếu/sai/trùng Authorization trước admission. |
+| U07-03 | **PASS** Đúng năm khóa, enum/ngày/mã/Decimal string hoặc null; không số float/tổng cộng shop. Chặn thiếu/thừa khóa, kiểu sai, duplicate JSON/code, quá limit/thứ tự ngày sai, body >32768 byte và context quá giới hạn; không chuyển phần dữ liệu dở tới model. |
+| U07-04 | **PASS** Chỉ 404 ORDER_NOT_FOUND đúng vỏ của by-code và recent [] là empty. 401/403 dừng trước lần gọi model kế tiếp/ghi reply, không retry. GET timeout/network/429/502/503/504 tối đa một retry cùng đường/Bearer trong deadline; 400/409/500/redirect/schema/HTML sai là unavailable. Không fallback grouped hoặc dùng trạng thái cũ. |
+| U07-05 | **PASS fixture** Tên HTML đơn giản được làm sạch; URL/PII/chỉ dẫn/ID bị bỏ, null/[] nói chưa biết. Server dựng reply từ năm trường vừa xác minh, bỏ nội dung bịa của model. Canary không vào tool result, reply, log, lịch sử và payload lượt sau; không đưa địa chỉ/điện thoại cho model. |
+| U07-06 | **PASS phạm vi offline** FakeModel + Claude SDK pin/httpx2 MockTransport và gateway httpx MockTransport, có VN31–VN37, sáu root/nhiều tên, buyer khác và lỗi. Toàn bộ 465 test chatbot đạt, gồm 113 test orders và 352 hồi quy. Không triển khai OpenAI để chạy test. |
+
+Lệnh thực tế từ chatbot-service:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m pytest -q --strict-markers -m 'orders and not integration and not live' --tb=short
+.\.venv\Scripts\python.exe -B -m pytest -q --strict-markers -m 'not integration and not live' --tb=short
+.\.venv\Scripts\python.exe -B -m pip check
+```
+
+Baseline trước bổ sung test: nhóm orders đạt; toàn bộ 462 test đạt. Sau bổ sung ba
+test, có một lỗi assertion do Message repr cố ý ẩn content. Đã sửa kiểm trực tiếp
+Text/ToolResult thực tế và chạy lại toàn bộ: **465 passed**, pip check đạt. Một warning
+deprecation OpenTelemetry từ dependency vẫn còn, không lỗi test. HTTP thật bị chặn
+ở socket và cả httpx/httpx2 transport, không key thật hoặc request tính phí.
+Từ root: 14 test tooling, 21 test checker tài liệu đạt; checker link/UTF-8 và diff
+được kiểm lại sau cập nhật hồ sơ. Không sửa dependency/lock, Java, FE hoặc schema.
+
+Fixture JSON bám DTO Java và VN31–VN37; Java U06A có fixture DB riêng, không thực
+sự dùng chung file JSON. Test Python đối chiếu tập khóa record Java hiện tại;
+đây là kiểm contract tĩnh + transport giả, không kết luận U06A DB/gateway vừa chạy lại.
+Kết quả U06A trước đây là lịch sử; lần này chỉ xác nhận commit/source vẫn hiện diện.
+
+Review P0/P1: chỉ đọc API bằng credential request, không DB service khác, URL/model
+không điều khiển quyền, owner/quota/lease vẫn qua guard U03. Raw response chỉ trong
+RAM, DTO đóng và lọc cả tập trước model; không lưu body/token. Chưa thấy lỗi chặn
+trong phạm vi đã kiểm. Cờ mới CHATBOT_ORDERS_ENABLED mặc định false, yêu cầu LLM true;
+runner chuyển tiếp cờ. API client hiện có không đổi body/endpoint, không migration.
+
+**Giới hạn/chưa xác minh:** web→gateway/Eureka→order boot/DB thật, JWT buyer thật,
+load/latency và chất lượng hiểu nghĩa của Claude thật. SQLite/MockTransport không
+chứng minh hạ tầng thật; sanitizer chỉ được kiểm bằng fixture hữu hạn. Các giới hạn
+U06/U06A còn giữ nguyên. Không SSE/OpenAI/trần tiền/policy hoặc unit kế tiếp.
+
+**Hoàn tác/bước tiếp:** tắt CHATBOT_ORDERS_ENABLED và restart đúng chatbot để gỡ cả
+hai tool trước khi quay lui U06A. Giữ API U06A, dữ liệu/quota/schema 002 và lịch sử.
+Bàn giao code/test/hồ sơ U07 ở AWAITING_REVIEW; chờ chủ dự án duyệt kết quả. Chưa
+commit U07, chưa phát hành; không tự tiếp tục unit khác.
+
+### Xác minh lần tiếp tục U07 ngày 31/12/2026
+
+HEAD vẫn `0758427`, không staged diff. Đối chiếu code, file mới và phạm vi U07:
+không cần viết lại phần đã hoàn tất. Chạy lại toàn bộ offline với lệnh pytest phía trên:
+**465 passed**, một warning deprecation OpenTelemetry; pip check đạt. Từ root,
+checker tài liệu đạt, **21 test checker** và **14 test tooling** đạt; diff check đạt.
+Đồng bộ câu trạng thái cũ trong design/testing với U06A đã commit và U07 chờ review.
+Bản sao ba tài liệu trước sửa giữ ở `ai-docs-pending/u07-resume-20261231-133634/`
+theo đường dẫn tương đối, đã đối chiếu SHA256; dùng nơi chờ trong workspace vì đích
+`$HOME/ai-docs-backup/` nằm ngoài vùng được ghi. Không sửa code đã xong hoặc chạy lại
+Java/FE/stack/API thật. Giữ U07 `AWAITING_REVIEW`, chưa stage/commit hoặc phát hành;
+mọi giới hạn/chưa xác minh và cách hoàn tác ở trên vẫn áp dụng.
+
+### Duyệt U07 ngày 31/12/2026
+
+Chủ dự án xác nhận: “Tôi duyệt U07. Đánh dấu đã duyệt và commit riêng U07.
+Không làm unit mới.” U07 chuyển từ `AWAITING_REVIEW` sang `DONE` trong phạm vi
+code/test offline đã bàn giao; được phép commit riêng toàn bộ thay đổi U07 trên
+U06A `0758427`, không gộp unit khác. Các kết quả 465 test chatbot, 14 test tooling,
+21 test checker, pip check và diff check ở lần xác minh trên vẫn áp dụng vì sau đó
+chỉ cập nhật tài liệu trạng thái. Trước commit kiểm lại checker tài liệu và staged diff.
+Giữ nguyên các giới hạn/chưa xác minh về stack/JWT/LLM thật; phê duyệt không cấp
+quyền bật cờ, phát hành hoặc làm unit mới. Chưa phát hành.
 
 ## Construction U06A
 

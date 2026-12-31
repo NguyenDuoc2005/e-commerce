@@ -13,6 +13,7 @@ markers = [
     "adapters: U04 neutral model/core and Claude SDK with fake transport only",
     "products: U05 verified catalog/seller tools and JSON chat with fake model/HTTP",
     "operations: U06 buyer UI support, metrics and VN01-VN30 with fake model/HTTP",
+    "orders: U07 read-only order tools, owner/Bearer boundary and fake providers",
     "integration: requires a running local service",
     "live: requires external providers",
 ]

@@ -1,5 +1,17 @@
 # Operations · Vận hành chatbot-service
 
+## Cờ đơn chỉ đọc U07
+
+`CHATBOT_ORDERS_ENABLED` mặc định `false`, chỉ bật cùng `CHATBOT_LLM_ENABLED=true`
+và API U06A `0758427`. Cả runner backend và run-chatbot.ps1 chuyển tiếp cờ này.
+Không lấy Bearer buyer từ env; mỗi request đọc đơn phải có đúng một Authorization
+Bearer hiện tại, chỉ chuyển tới gateway cho hai GET summaries cố định.
+
+Tắt cả hai tool bằng `CHATBOT_ORDERS_ENABLED=false` rồi restart đúng tiến trình
+chatbot trước khi quay lui API U06A. Không xóa dữ liệu/schema/quota, không replay.
+Đơn lỗi quyền hoặc trường thứ sáu: dừng, giữ chứng cứ đã lọc, kiểm lại orders/T02/T09
+trước khi bật. U07 chưa phát hành; full stack và LLM thật **chưa xác minh**.
+
 [Hồ sơ](work.md) · [Thiết kế](design.md) · [ADR](adr.md) · [Kiểm thử](testing.md)
 
 **Trạng thái hiện tại.** U01–U02 đã duyệt và commit riêng. U03 có migration 002, quota,

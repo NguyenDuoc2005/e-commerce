@@ -1,4 +1,4 @@
-# chatbot-service · U06 UI buyer và gợi ý sản phẩm
+# chatbot-service · UI buyer, sản phẩm và đơn chỉ đọc U07
 
 U01 đã được duyệt và commit riêng tại `5d9975d`. U02 lưu lịch sử thật trong MySQL
 `ecommerce_chatbot`, có migration 001, kiểm owner, phân trang và xóa. U02 đã duyệt và
@@ -7,8 +7,33 @@ và metric; chưa bật LLM, tool, UI hoặc SSE. Fixture U01 đã gỡ.
 Nếu còn đặt `CHATBOT_U01_FIXTURE_ENABLED=true` thì startup từ chối để tránh chạy nhầm.
 U01–U05 đã được chủ dự án duyệt; U05 commit riêng `70e2c17`. U06 thêm UI buyer riêng,
 quota/xóa và metric; đã được chủ dự án duyệt. Web nối backend/Claude thật còn phải kiểm.
-Không SSE/tool đơn hàng.
+U07 bổ sung tool đơn chỉ đọc, mặc định tắt. Không SSE.
 Mặc định LLM tắt và health ghi U03; bật tường minh thì health ghi U05/schema 002.
+
+## Đơn chỉ đọc U07
+
+`CHATBOT_ORDERS_ENABLED=false` mặc định. Khi bật `true`, bắt buộc có
+`CHATBOT_LLM_ENABLED=true` và API U06A tại order-service (commit `0758427`). Runner
+local chuyển tiếp cờ này; không cần đổi FE, schema hoặc body API chatbot.
+Chỉ chuyển Bearer của request hiện tại tới gateway cố định để đọc đơn. Không dùng
+token từ môi trường, lịch sử hoặc model làm danh tính buyer.
+
+Buyer cần nêu mã đơn trong tin hiện tại hoặc hỏi đơn gần nhất (1–5). Mỗi lượt một
+chế độ/một tra logic; yêu cầu hơn 5 được giới hạn 5 và giải thích. Không dùng mã cũ
+từ lịch sử, không tra thêm trang, không đặt/hủy đơn hoặc hoàn tiền. Chỉ nhận năm trường
+code/status/date/productNames/total; tổng null hoặc tên thiếu được trả lời là chưa biết.
+Lỗi nguồn không dùng dữ liệu cũ; 401/403 dừng tra và không retry.
+
+Kiểm offline từ thư mục chatbot-service, không cần key thật hoặc stack:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m pytest -q --strict-markers -m 'orders and not integration and not live'
+```
+
+FakeModel và Claude SDK dùng transport giả, chặn HTTP thật. Chưa xác minh luồng web
+qua gateway/Eureka/order đang chạy hoặc chất lượng LLM thật. Tắt cả hai tool bằng
+`CHATBOT_ORDERS_ENABLED=false` rồi khởi động lại đúng tiến trình chatbot; giữ dữ liệu,
+quota và API U06A. Cờ không thay đổi các lượt đã hoàn tất trong lịch sử.
 
 ## Thử khung chat demo local, không cần key
 

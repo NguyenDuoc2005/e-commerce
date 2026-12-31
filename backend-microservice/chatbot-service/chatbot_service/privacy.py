@@ -112,7 +112,7 @@ def _redact(text):
 
     for match in re.finditer(r"(?<!\w)\d(?:[ -]?\d){11,18}(?!\d)", normal):
         # Prices with a currency unit remain business data, not an account number.
-        if re.match(r"\s*(?:d\b|vnd\b|dong\b|₫)", normal[match.end():]):
+        if re.match(r"(?:[.,][0-9]{1,6})?\s*(?:d\b|vnd\b|dong\b|₫)", normal[match.end():]):
             continue
         add(match.start(), match.end(), "[THÔNG TIN CÁ NHÂN]")
 

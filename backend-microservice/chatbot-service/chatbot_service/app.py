@@ -240,6 +240,12 @@ def create_app(settings=None, *, discovery=None, history=None, responder=None, m
                 raise ValueError
         except ValueError:
             raise HistoryError(422, "INVALID_REQUEST_KEY") from None
+        bearer = None
+        if replies is not None and getattr(replies, "orders_enabled", False):
+            from .orders import order_intent, bearer_from_headers
+            intent = order_intent(redact(text))
+            if intent and intent.mode in {"code", "recent"}:
+                bearer = bearer_from_headers(request.headers.getlist("authorization"))
         # Owner/expiry is checked before exposing any history or invoking a responder.
         started = await run_in_threadpool(history.begin_turn, request.state.owner_id,
                                           conversation_id, keys[0], text)
@@ -248,7 +254,8 @@ def create_app(settings=None, *, discovery=None, history=None, responder=None, m
         try:
             outcome = "unavailable"
             if replies is not None:
-                reply, outcome = await replies.answer(history, request.state.owner_id, conversation_id, started)
+                reply, outcome = await replies.answer(history, request.state.owner_id, conversation_id, started,
+                                                      bearer=bearer)
             else:
                 # Test-only responders are injected in-process, never by environment.
                 reply = (await run_in_threadpool(responder, started["context"]) if responder else

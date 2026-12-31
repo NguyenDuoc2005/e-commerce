@@ -176,6 +176,12 @@ try {
     if ($env:CHATBOT_LLM_ENABLED -and $env:CHATBOT_LLM_ENABLED -notin @('true', 'false')) {
         throw 'CHATBOT_LLM_ENABLED must be true or false.'
     }
+    if ($env:CHATBOT_ORDERS_ENABLED -and $env:CHATBOT_ORDERS_ENABLED -notin @('true', 'false')) {
+        throw 'CHATBOT_ORDERS_ENABLED must be true or false.'
+    }
+    if ($env:CHATBOT_ORDERS_ENABLED -eq 'true' -and -not $enableClaude) {
+        throw 'CHATBOT_ORDERS_ENABLED requires -WithClaude or CHATBOT_LLM_ENABLED=true.'
+    }
     if ($enableClaude) {
         if ([string]::IsNullOrWhiteSpace($env:ANTHROPIC_API_KEY) -or
                 $env:ANTHROPIC_API_KEY.Length -gt 1024 -or $env:ANTHROPIC_API_KEY -match '\s|[^\x00-\x7F]') {
@@ -318,6 +324,7 @@ SELECT COUNT(*) FROM mysql.role_edges WHERE TO_HOST='%' AND TO_USER IN ('$migrat
 
     # Model credentials are added only after pip/migration; never sent to Docker/SQL.
     $runtimeEnvironment.CHATBOT_LLM_ENABLED = if ($enableClaude) { 'true' } else { 'false' }
+    $runtimeEnvironment.CHATBOT_ORDERS_ENABLED = if ($env:CHATBOT_ORDERS_ENABLED) { $env:CHATBOT_ORDERS_ENABLED } else { 'false' }
     $runtimeEnvironment.GATEWAY_BASE_URL = 'http://127.0.0.1:8080'
     if ($enableClaude) {
         $runtimeEnvironment.ANTHROPIC_API_KEY = $env:ANTHROPIC_API_KEY

@@ -21,7 +21,8 @@ chạy browser/chụp ảnh ở phiên tiếp tục; desktop/mobile và kết n�
 U06A đã có test tại order/gateway; [kết quả](work.md#construction-u06a) phân biệt test
 MockMvc/service, MySQL 8.4 container riêng với bảng TEMPORARY, và gateway thật trên cổng
 ngẫu nhiên với upstream HTTP stub. Không suy ra đã chạy gateway→order boot→DB project.
-U06B trở đi vẫn là kế hoạch [Construction](units.md).
+U07 đã có kiểm offline với model/gateway giả; xem kết quả bên dưới và [Construction](units.md).
+U06B, U06C, U08 và U09 vẫn là kế hoạch.
 
 ### Chạy test U06A
 
@@ -41,7 +42,8 @@ Nếu dependency test chưa cache, chạy Gradle không --offline một lần đ
 
 Bằng chứng mới nhất: order 74 test, gateway 6 test đạt; suite MySQL có 4 test thực chạy,
 không skip. Trong đó U06A mới có 39 service, 15 controller, 4 DB và 2 gateway test.
-Không có test hoặc tool order phía chatbot trong U06A; U07 vẫn chưa làm.
+U06A không thêm test hoặc tool order phía chatbot. U07 đã bổ sung phần này, xem bên dưới;
+kết quả U06A ở trên là lịch sử, không phải kiểm tích hợp chạy lại trong U07.
 
 ## Cách dựng phép thử
 
@@ -127,6 +129,13 @@ cuối không khai báo tool và không có trường chọn tool, dù nhận đ
 | Lỗi và chi phí | 429, lỗi quá tải, usage thiếu | 429, 5xx, usage thiếu | Không đổi hãng, số lần gọi có giới hạn. Không ghi nhận miễn phí khi không biết usage. |
 
 ### T07 · Hợp đồng đơn giữa hai service
+
+U07 đã có marker `orders` trong `tests/test_orders.py`, fixture
+`tests/fixtures/order_summaries.json` tại chatbot-service bám VN31–VN37 và DTO U06A.
+Fixture JSON này dùng phía Python; Java có fixture DB riêng, không phải cùng file
+thực thi. Test kiểm tập khóa với record Java hiện có, không thay cho kiểm tích hợp.
+FakeModel/Claude SDK dùng transport giả và SQLite migration riêng; HTTP thật bị chặn.
+Kết quả và giới hạn xem [hồ sơ U07](work.md#kết-quả-u07-ngày-31122026).
 
 - **U06A, phía order.** Kiểm hai [GET mới](design.md#đơn-của-chính-buyer) qua gateway
   với buyer A và B, thiếu token, header giả và `userId` thừa. Mã A ngoài top 5 vẫn tra

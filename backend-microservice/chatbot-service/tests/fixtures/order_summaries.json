@@ -1,0 +1,8 @@
+[
+  {"code":"HD1006","status":"DANG_GIAO","date":"2026-12-26","productNames":["Giày Mây","Giày Gió"],"total":"1370000"},
+  {"code":"HD1005","status":"CHO_GIAO","date":"2026-12-25","productNames":["Giày Đồi"],"total":"500000"},
+  {"code":"HD1004","status":"DA_XAC_NHAN","date":"2026-12-24","productNames":["Giày Gió"],"total":"720000"},
+  {"code":"HD1003","status":"DA_HUY","date":"2026-12-23","productNames":["Giày Mây"],"total":"600000"},
+  {"code":"HD1002","status":"HOAN_THANH","date":"2026-12-22","productNames":["Giày Gió"],"total":"550000"},
+  {"code":"HD1001","status":"CHO_XAC_NHAN","date":"2026-12-21","productNames":["Giày Mây"],"total":"650000"}
+]

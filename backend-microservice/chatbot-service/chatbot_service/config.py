@@ -24,6 +24,7 @@ class Settings:
     cleanup_interval_seconds: int = 3600
     llm_enabled: bool = False
     gateway_base_url: str = "http://127.0.0.1:8080"
+    orders_enabled: bool = False
 
     @classmethod
     def from_env(cls):
@@ -75,8 +76,13 @@ class Settings:
             raise ConfigurationError("CHATBOT_LLM_ENABLED must be true or false")
         ModelSettings.from_env(require_key=enabled == "true")
         gateway = validate_gateway(os.environ.get("GATEWAY_BASE_URL", cls.gateway_base_url))
+        orders = os.environ.get("CHATBOT_ORDERS_ENABLED", "false").lower()
+        if orders not in {"true", "false"}:
+            raise ConfigurationError("CHATBOT_ORDERS_ENABLED must be true or false")
+        if orders == "true" and enabled != "true":
+            raise ConfigurationError("CHATBOT_ORDERS_ENABLED requires CHATBOT_LLM_ENABLED=true")
         return cls(token, port, host, url, instance_uuid, **limits,
-                   llm_enabled=enabled == "true", gateway_base_url=gateway)
+                   llm_enabled=enabled == "true", gateway_base_url=gateway, orders_enabled=orders == "true")
 
 
 def validate_gateway(value):

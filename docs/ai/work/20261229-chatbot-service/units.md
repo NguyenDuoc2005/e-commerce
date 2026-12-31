@@ -7,9 +7,10 @@ U02 đã được chủ dự án tự thử và duyệt kết quả, xem [hồ s
 U03 đã được chủ dự án duyệt kết quả tại [hồ sơ U03](work.md#construction-u03).
 U04 đã được chủ dự án duyệt kết quả, xem [hồ sơ U04](work.md#construction-u04).
 U04 đã commit riêng `b2fd07f`, U05 đã duyệt và commit riêng `70e2c17`;
-xem [hồ sơ U05](work.md#construction-u05). U06 đã được chủ dự án duyệt và yêu cầu
-commit riêng tại [hồ sơ U06](work.md#construction-u06); web nối backend/Claude thật
-vẫn chưa xác minh. U06A được giao triển khai tiếp, chưa commit; các unit sau vẫn là kế hoạch.
+xem [hồ sơ U05](work.md#construction-u05). U06 đã được chủ dự án duyệt và commit riêng
+`e76bd69` tại [hồ sơ U06](work.md#construction-u06); web nối backend/Claude thật vẫn
+chưa xác minh. U06A đã được chủ dự án duyệt và yêu cầu commit riêng,
+xem [hồ sơ U06A](work.md#construction-u06a). U07 được giao tiếp; các unit khác vẫn là kế hoạch.
 Marker `boundary`, `history`, `limits`, `adapters`, `products`, `operations` và cờ
 `-WithChatbot` đã có. Mỗi unit phải kiểm được bằng dữ liệu giả hoặc hạ tầng test riêng.
 Không cần tài khoản LLM trả phí để nghiệm thu CI.

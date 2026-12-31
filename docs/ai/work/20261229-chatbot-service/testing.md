@@ -18,7 +18,30 @@ và `npm run typecheck:chatbot` chỉ kiểm component/client/demo U06. Build m�
 và build VITE_CHATBOT_ENABLED=true được kiểm riêng. Theo yêu cầu chủ dự án, không
 chạy browser/chụp ảnh ở phiên tiếp tục; desktop/mobile và kết nối UI–stack thật
 **chưa xác minh**, chờ chủ dự án tự thử. Xem [hồ sơ U06](work.md#construction-u06).
-U06A trở đi vẫn là kế hoạch [Construction](units.md).
+U06A đã có test tại order/gateway; [kết quả](work.md#construction-u06a) phân biệt test
+MockMvc/service, MySQL 8.4 container riêng với bảng TEMPORARY, và gateway thật trên cổng
+ngẫu nhiên với upstream HTTP stub. Không suy ra đã chạy gateway→order boot→DB project.
+U06B trở đi vẫn là kế hoạch [Construction](units.md).
+
+### Chạy test U06A
+
+Từ backend-microservice, với JDK 17 và dependency Gradle đã có:
+
+```powershell
+.\gradlew.bat :order-service:test :api-gateway:test --no-daemon --offline --max-workers=1
+powershell -NoProfile -ExecutionPolicy Bypass -File order-service/tools/test-summary-db.ps1
+```
+
+Lệnh đầu không dùng DB/stack: 4 bài DB opt-in được skip nếu không có môi trường riêng.
+Lệnh thứ hai cần Docker và image mysql:8.4 đã cache; không tự pull. Runner tạo container
+riêng có nhãn/guid, port chỉ loopback ngẫu nhiên, data trên tmpfs, mật khẩu ngẫu nhiên
+chỉ qua env. Test chỉ tạo bảng TEMPORARY trên một connection. Chạy lại toàn order suite,
+rồi dọn đúng container sở hữu và phục hồi env trong finally; không reset/seed DB project.
+Nếu dependency test chưa cache, chạy Gradle không --offline một lần để nạp Maven Central.
+
+Bằng chứng mới nhất: order 74 test, gateway 6 test đạt; suite MySQL có 4 test thực chạy,
+không skip. Trong đó U06A mới có 39 service, 15 controller, 4 DB và 2 gateway test.
+Không có test hoặc tool order phía chatbot trong U06A; U07 vẫn chưa làm.
 
 ## Cách dựng phép thử
 

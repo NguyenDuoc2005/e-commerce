@@ -1,6 +1,93 @@
 # Chatbot cho người mua · Hồ sơ AI-DLC
 
-**U01–U06 đã duyệt · U06 `DONE`, commit riêng theo yêu cầu chủ dự án**
+**U01–U06A đã duyệt · U06A `DONE`, commit riêng theo yêu cầu chủ dự án**
+
+## Construction U06A
+
+Quyền: chủ dự án duyệt U06, giao chỉ U06A theo units.md, chưa commit U06A. U06 đã
+commit e76bd69 trước khi viết U06A; web nối backend/Claude thật vẫn chưa xác minh.
+Không thêm tool order ở chatbot/U07, không đổi FE, checkout, saga, schema hoặc dữ liệu
+project. Không browser/chụp ảnh hoặc gọi LLM thật.
+
+| AC | Kết quả cần đạt |
+|---|---|
+| U06A-01 | Hai GET summaries/by-code/{code} và summaries/recent?limit=5 dưới buyer/orders; đúng DTO năm khóa code/status/date/productNames/total, giữ API cũ. |
+| U06A-02 | TrustedRequestFilter + đúng một X-User-Id; owner nằm ngay trong cả truy vấn, chỉ ONLINE và không LUU_TAM; vắng/khác chủ cùng 404 ORDER_NOT_FOUND, mã trùng của buyer là 409. |
+| U06A-03 | Mã ASCII 1–64, limit nguyên 1–5 mặc định 5; query thừa/trùng, sai kiểu hoặc danh tính client đều bị chặn; thiếu identity 401. |
+| U06A-04 | Sort created_date DESC/id DESC, LIMIT đơn gốc trước lấy tên; ngày UTC+7, tiền đọc BigDecimal xuất string/null, không cộng tiền hoặc ghép số shop. |
+| U06A-05 | Tên snapshot chỉ từ các dòng thuộc tập đơn đã kiểm owner, làm sạch/lược bỏ PII/HTML/chỉ dẫn; không gọi catalog hoặc trả ID thay tên, không đọc trường giao hàng/thanh toán. |
+| U06A-06 | Order unit/controller tests, truy vấn DB thử riêng và route gateway test; ghi rõ giới hạn và hoàn tác, không dùng mock thay kết luận DB/gateway thật. |
+
+Phương án: thêm controller/service/repository JDBC và record DTO riêng ở order-service,
+không sửa controller/service lịch sử cũ. Repository chỉ chọn id nội bộ, code/status/date/
+total, lọc owner và mã so sánh byte chính xác; truy vấn tên lặp lại điều kiện owner/loại/
+trạng thái trên tập id đã chọn. Không entity fetch hoặc remote catalog. DB hiện dùng
+DOUBLE cho tổng; đọc getBigDecimal không qua phép tính Double mới, nhưng không thể
+khôi phục độ chính xác đã mất từ dữ liệu legacy. Không sửa schema trong U06A.
+
+DB acceptance chỉ dùng fixture cô lập/temporary tables, không reset/seed DB project.
+Kiểm gateway bằng cổng ngẫu nhiên và backend test, không restart stack hiện có. Nếu
+điều kiện tích hợp chưa có thì ghi BLOCKED, không suy ra PASS từ unit mock.
+
+### Kết quả U06A ngày 31/12/2026
+
+Đã tiếp tục từ bốn file Java dở, không làm lại U06 hoặc xóa thay đổi hiện có. U06
+đã commit riêng e76bd69; phần dirty hiện tại chỉ là API/test/hồ sơ U06A. Không thêm
+client/tool order phía Python, không UI/SSE/OpenAI/trần tiền hoặc unit sau.
+
+| AC | Kết quả và bằng chứng |
+|---|---|
+| U06A-01 | **PASS controller/Jackson** Hai GET mới trả data object hoặc mảng; record có đúng code/status/date/productNames/total, total=null vẫn giữ khóa. Không sửa DonMuaController/service/API cũ, entity hoặc schema. Test không có ID/private fields trong body. |
+| U06A-02 | **PASS MySQL + MockMvc + gateway riêng** Owner byte-exact trong truy vấn root và names; chỉ ONLINE, loại LUU_TAM, giữ DA_HUY. Buyer khác/vắng cùng 404 ORDER_NOT_FOUND, chỉ duplicate code của đúng buyer mới 409. Gateway thật ở port ngẫu nhiên kiểm ACCESS/role/expiry, thay header giả; MockMvc dùng TrustedRequestFilter chặn credential/identity thiếu/sai/trùng trước DB. |
+| U06A-03 | **PASS** Mã ASCII 1–64, giới hạn 65/sai ký tự bị chặn tại service; limit default5 và 1–5, sai kiểu/rỗng/0/6/số lẻ/duplicate/query thêm/body GET đều 400, không chạm repository. Không nhận userId từ client làm quyền. |
+| U06A-04 | **PASS MySQL 8.4** Sáu đơn hợp lệ → đúng năm root giảm theo created_date/id; 20 item/nhiều shop của một root không nhân số đơn hoặc tiền. Tra được mã ngoài top5, tie-break ổn định. Mốc 17:30 UTC đổi thành ngày kế ở UTC+7. DECIMAL lớn/fraction giữ chính xác chuỗi; DOUBLE legacy đọc qua JDBC BigDecimal, không phép cộng/cast Java double mới. |
+| U06A-05 | **PASS fixture nguồn** Chỉ SELECT id nội bộ/code/status/date/total và names theo owner/id đã chọn. Không SELECT giao hàng/thanh toán/ghi chú, không entity fetch/remote catalog. HTML đơn giản được bỏ; tên chứa PII/URL/token/chỉ dẫn/ID UUID hoặc chỉ số được loại, thiếu tên → [], không fallback variant ID. Canary private trong DB không xuất hiện trong JSON. |
+| U06A-06 | **PASS kiểm độc lập** Order 74/74 gồm 39 service mới, 15 controller mới, 4 MySQL mới và 16 hồi quy. Gateway 6/6 gồm 2 mới. MySQL chạy trong container riêng, cả 4 bài thực chạy không skip; đã kiểm container test tự dọn. PowerShell runner parse đạt. Gateway dùng HTTP stub, DB API dùng MockMvc/JDBC thật; không gọi đây là luồng full Eureka/order boot/DB project. |
+
+Lệnh chạy từ backend-microservice:
+
+```powershell
+.\gradlew.bat :order-service:test :api-gateway:test --no-daemon --offline --max-workers=1
+powershell -NoProfile -ExecutionPolicy Bypass -File order-service/tools/test-summary-db.ps1
+```
+
+Lần đầu offline thiếu JAR test trong cache, đã chạy Gradle online một lần nạp dependency
+đã khai báo từ Maven Central, không đổi version/build.gradle. Sau đó offline đạt với
+cùng quyền đọc cache. Sandbox mặc định không thấy đầy đủ cache; dùng quyền truy cập
+runtime/cache có sẵn khi chạy Java 17. Không đổi dependency version/build.gradle hoặc
+JDK toàn máy; JAR test chỉ được nạp vào cache Gradle hiện có.
+
+Runner chỉ dùng image mysql:8.4 đã cache, pull=never; container guid/nhãn sở hữu,
+port 127.0.0.1 ngẫu nhiên, tmpfs, log driver none. Mật khẩu ngẫu nhiên chỉ qua env,
+không file/argument/log. Fixture toàn TEMPORARY theo connection riêng; không seed/reset
+hoặc đọc DB project. Cleanup chỉ dọn container có đúng nhãn/guid và phục hồi env trong
+finally. Sau lần lỗi và lần đạt, docker ps theo nhãn đều không còn container test.
+
+Lần DB đầu lỗi do fixture orders dùng utf8mb4_unicode_ci nhưng order_item mặc định
+0900_ai_ci; đã sửa fixture đúng collation schema legacy, không đổi schema thật.
+Thêm kiểm riêng DOUBLE legacy bên cạnh DECIMAL để không phóng đại bảo đảm tiền.
+Gradle làm đổi một binary cache đã tracked/sạch trước test; chỉ artifact do phiên này
+sinh ra được khôi phục, không đưa .gradle/build/log/env vào patch. Không đổi code cũ.
+
+Review P0/P1: query cố định/parameterized, lọc owner trước root limit và trước lấy tên;
+credentials/identity không lấy từ query/body, SQL/error không phản chiếu giá trị vào
+HTTP. Null/thiếu tên không giả thành 0/ID. Root total không cộng theo shop/item. API
+cũ/checkout/saga/outbox không đổi, tests hồi quy order đạt. Không có lời gọi LLM/API hãng.
+
+**Giới hạn/chưa xác minh:** full web→gateway/Eureka→order boot→DB project, deploy hoặc
+load/latency/index plan trên dữ liệu thật; web–backend và Claude thật của U06 vẫn còn
+phải kiểm theo mục duyệt U06. DB legacy DOUBLE có thể đã mất chính xác trước khi đọc;
+U06A không sửa lịch sử hoặc migration tiền. Nhiều snapshot order_item.name hiện có thể
+null (checkout cũ không ghi tên), nên trả [] đúng contract, không tự bổ sung từ catalog.
+Sanitizer tên kiểm fixture hữu hạn, U07 vẫn phải kiểm schema và lọc lại trước model.
+
+**Hoàn tác/bước tiếp:** bỏ hai GET mới hoặc quay về binary order-service trước U06A;
+giữ schema/data và API cũ, không downgrade/reset. Chỉ bàn giao code/tests, chờ chủ dự án
+duyệt. **Chưa stage/commit U06A; không sang U06B/U06C/U07 hoặc unit khác.**
+
+**Duyệt U06A ngày 31/12/2026:** chủ dự án duyệt kết quả U06A và yêu cầu commit riêng,
+sau đó làm chỉ U07 với LLM giả, không commit U07. Các giới hạn full stack/web/Claude
+thật phía trên vẫn chưa xác minh; duyệt không thay bằng chứng hoặc cấp quyền phát hành.
 
 ## Construction U06
 

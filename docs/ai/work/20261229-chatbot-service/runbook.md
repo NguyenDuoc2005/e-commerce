@@ -20,6 +20,22 @@ runner vẫn giữ tương thích U01, truyền riêng các biến DB chatbot ch
 
 ## Cấu hình
 
+### U06A: hai API tóm tắt đơn chỉ đọc
+
+order-service có hai GET mới qua gateway prefix /api/v1/buyer/orders/summaries:
+`/by-code/{code}` và `/recent?limit=5`. Client cần buyer ACCESS JWT/USERS; không tự gửi
+X-User-Id hoặc X-Gateway-Token. Gateway thay identity, service kiểm credential và owner.
+DTO đúng code/status/date/productNames/total; không có thông tin giao hàng/thanh toán.
+Mã vắng/khác chủ trả cùng 404 ORDER_NOT_FOUND; mã trùng của buyer trả 409. Limit 1–5,
+query/body thừa trả 400; không retry bằng credential nội bộ.
+
+Không migration hoặc biến cấu hình production mới; giữ API orders cũ. Unit chưa commit,
+chờ duyệt. Chưa có tool order trong chatbot và không tự bật U07. Khi rollback chỉ quay
+lại binary order-service trước U06A, không đổi DB; các client cũ vẫn dùng API cũ.
+Kiểm DB/gateway và giới hạn bằng chứng tại [hồ sơ](work.md#construction-u06a) và
+[lệnh test](testing.md#chạy-test-u06a). Web thật nối backend và Claude thật của U06 vẫn
+còn phải kiểm riêng, không được xem test summary này là bằng chứng thay thế.
+
 ### U06: demo UI không cần key
 
 Tại FE chạy `npm run demo:chatbot`, mở **http://127.0.0.1:6689/chatbot-demo**.

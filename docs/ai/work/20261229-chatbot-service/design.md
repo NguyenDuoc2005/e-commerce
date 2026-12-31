@@ -2,8 +2,9 @@
 
 [Hồ sơ và AC](work.md) · [ADR](adr.md) · [Test](testing.md) · [Runbook](runbook.md)
 
-Đây là hợp đồng dự kiến. Catalog và seller dùng API hiện có. Hai GET tóm tắt đơn ở U06A
-là đề xuất mới cho order-service, chưa có trong source.
+Catalog và seller dùng API hiện có. Hai GET tóm tắt đơn U06A đã có code/test tại
+order-service, chờ duyệt và chưa commit; U07 chưa đăng ký tool đơn. Phần unit chưa
+triển khai vẫn là hợp đồng dự kiến; xem trạng thái hiện tại trong hồ sơ/units.
 Thông số kỹ thuật ngoài [quyết định đã duyệt](work.md#quyết-định-đã-duyệt) là đề xuất có thể hiệu chỉnh.
 
 ## Luồng tin nhắn
@@ -268,11 +269,19 @@ và [service](../../../../backend-microservice/order-service/src/main/java/com/e
 `/all/{code}` có kiểm quyền nhưng thiếu ngày tạo. `/{id}` là lịch sử trạng thái.
 Giữ nguyên các hợp đồng này cho client cũ. Chatbot không gọi các đường dẫn trên.
 
-**Đề xuất U06A trước U07.** Bổ sung hai GET chỉ đọc trong `order-service` theo
+**U06A trước U07.** Hai GET chỉ đọc trong `order-service` theo
 [quy tắc hợp đồng](../../skills/backend-contract/SKILL.md). Cả hai đi qua
 [route gateway](../../../../backend-microservice/api-gateway/src/main/resources/application.yml)
 hiện có `/api/v1/buyer/orders/**`. Bảng dưới ghi đường dẫn tương đối sau `/api/v1/buyer/orders`.
 U07 mới nối hai tool, chỉ chuyển Bearer của buyer trong request hiện tại.
+
+Nguồn triển khai: [controller](../../../../backend-microservice/order-service/src/main/java/com/ecommerce/order/controller/BuyerOrderSummaryController.java),
+[service](../../../../backend-microservice/order-service/src/main/java/com/ecommerce/order/service/BuyerOrderSummaryService.java),
+[JDBC projection](../../../../backend-microservice/order-service/src/main/java/com/ecommerce/order/repository/BuyerOrderSummaryRepository.java)
+và [DTO năm trường](../../../../backend-microservice/order-service/src/main/java/com/ecommerce/order/model/response/BuyerOrderSummary.java).
+Thành công/lỗi ứng dụng trả Cache-Control no-store; lỗi có error.code và thông báo cố định,
+không phản chiếu mã/query/SQL. Không nhận body GET, query lạ/trùng hoặc nhiều header identity.
+SecurityConfig/TrustedRequestFilter và route gateway cũ giữ nguyên.
 
 | Tool và đầu vào | GET ở order-service | Phản hồi dự kiến |
 |---|---|---|
@@ -295,8 +304,14 @@ U07 mới nối hai tool, chỉ chuyển Bearer của buyer trong request hiện
    nhiều truy vấn để mở rộng danh sách. Không lưu body hoặc lấy đơn cũ từ lịch sử.
 
 **DTO phản hồi U06A và dữ liệu cho model ở U07.** Mỗi đơn có đúng năm khóa sau.
-Order tạo DTO gọn ngay tại nguồn. Chatbot kiểm lại kiểu, mã, số lượng và lọc tên trước
-khi cho vào ngữ cảnh. Không gửi vỏ HTTP hoặc metadata nội bộ.
+Order tạo DTO gọn ngay tại nguồn. Tên lấy từ snapshot order_item.name tại DB order,
+bỏ tên rỗng/không an toàn, không gọi catalog và không fallback ID biến thể. Khi snapshot
+chưa có tên thì trả []. U07 mới kiểm lại kiểu, mã, số lượng và lọc tên trước khi cho
+vào ngữ cảnh. Không gửi vỏ HTTP hoặc metadata nội bộ cho model.
+
+DB legacy hiện lưu total_after_discount DOUBLE; API mới dùng JDBC getBigDecimal và
+toPlainString, không tính/cộng tiền mới hoặc đổi schema. Cách đọc này không khôi phục
+độ chính xác đã mất trước đó ở cột DOUBLE. Test riêng xác nhận cả DECIMAL và DOUBLE.
 
 | Khóa | Nguồn và biến đổi |
 |---|---|
